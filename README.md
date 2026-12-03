@@ -26,17 +26,14 @@ public/              o que o navegador baixa (telas e arte provisória)
 test/                testes automáticos e servidor local de teste
 ```
 
-## Como publicar (uma vez só, tudo pelo navegador)
+## Como publicar
 
-1. **Cloudflare** (grátis): crie conta em dash.cloudflare.com.
-2. Em *Storage & Databases → D1*, crie um banco chamado `lendas` e copie o **Database ID**.
-3. Em *My Profile → API Tokens → Create Token*, use o modelo **Edit Cloudflare Workers**
-   e adicione a permissão **D1: Edit**. Copie o token.
-4. Copie o **Account ID** (aparece na lateral da página inicial da conta).
-5. No GitHub, no repositório: *Settings → Secrets and variables → Actions → New repository secret*.
-   Crie três segredos: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`.
-6. Pronto: cada atualização na branch `main` testa e publica o jogo sozinha
-   em `https://lendas-brasil-idle.<seu-subdominio>.workers.dev`.
+O ID da conta e o do banco já estão em `wrangler.toml` (não são segredos).
+O único segredo é o token da Cloudflare, guardado no GitHub em
+*Settings → Secrets and variables → Actions* com o nome `CLOUDFLARE_API_TOKEN`
+(modelo **Edit Cloudflare Workers** + permissão **D1: Edit**).
+
+Cada atualização na branch `main` roda os testes e publica o jogo sozinha.
 
 ## Rodar os testes
 
