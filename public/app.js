@@ -93,16 +93,18 @@ function toast(msg) {
 }
 
 async function api(method, path, body) {
+  const post = method === 'POST';
   const res = await fetch(path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
+    headers: post ? { 'Content-Type': 'application/json' } : {},
+    body: post ? JSON.stringify(body ?? {}) : undefined,
     credentials: 'same-origin',
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || 'Falha de conexão.');
     err.status = res.status;
+    err.code = data.code;
     throw err;
   }
   return data;
@@ -114,6 +116,7 @@ async function act(fn) {
   try { await fn(); }
   catch (e) {
     if (e.status === 401) { S.state = null; renderLogin(); }
+    if (e.code === 'mfa_required') { adminView = null; mfaUI.status = null; if (S.tab === 'admin') render(); }
     toast(e.message);
   } finally { S.busy = false; }
 }
@@ -268,7 +271,8 @@ function viewBase(main) {
       h('div', { class: 'grow' }, h('h3', {}, `Próximo: estágio ${st.stageMax + 1}`), h('span', { class: 'muted' }, 'Avançar libera ganhos maiores.')),
       h('button', { class: 'btn', onclick: () => openStage(st.stageMax + 1) }, 'Ir')) : null,
     st.user.admin ? h('button', { class: 'btn ghost block', onclick: () => go('admin') }, 'Painel ADM') : null,
-    h('p', { class: 'center' }, h('button', { class: 'switch-link', onclick: () => act(async () => { await api('POST', '/api/logout'); renderLogin(); }) }, 'Sair da conta')),
+    h('p', { class: 'center' }, h('button', { class: 'switch-link', onclick: () => act(async () => { await api('POST', '/api/logout'); renderLogin(); }) }, 'Sair da conta'),
+      ' · ', h('button', { class: 'switch-link inline', onclick: () => act(async () => { await api('POST', '/api/logout-all'); renderLogin(); toast('Você saiu de todos os aparelhos.'); }) }, 'Sair de todos os aparelhos')),
   );
   tick();
 }
@@ -702,13 +706,57 @@ function viewAlbum(main) {
 }
 
 // ---------- Painel ADM ----------
-// O código do painel não vem junto com o jogo: o servidor só entrega para a conta ADM.
+// O código do painel não vem junto com o jogo: o servidor só entrega para a conta ADM
+// depois que a sessão confirma o código do app autenticador (verificação em 2 etapas).
 let adminView = null;
+const mfaUI = { status: null, setup: null };
 function viewAdminLoader(main) {
   if (adminView) return adminView(main);
-  main.append(h('p', { class: 'muted' }, 'Carregando painel…'));
-  import('/api/admin/ui.js').then(m => { adminView = m.viewAdmin; if (S.tab === 'admin') render(); })
-    .catch(() => { toast('Painel indisponível.'); go('base'); });
+  if (!mfaUI.status) {
+    main.append(h('p', { class: 'muted' }, 'Carregando…'));
+    api('GET', '/api/admin/mfa').then(r => { mfaUI.status = r; if (S.tab === 'admin') render(); })
+      .catch(e => { toast(e.message); go('base'); });
+    return;
+  }
+  if (mfaUI.status.verified) {
+    main.append(h('p', { class: 'muted' }, 'Carregando painel…'));
+    import('/api/admin/ui.js').then(m => { adminView = m.viewAdmin; if (S.tab === 'admin') render(); })
+      .catch(() => { toast('Painel indisponível.'); mfaUI.status = null; go('base'); });
+    return;
+  }
+  const code = h('input', { name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '000000', required: true });
+  const form = h('form', { onsubmit: e => {
+    e.preventDefault();
+    act(async () => {
+      await api('POST', '/api/admin/mfa/verify', { code: code.value.trim() });
+      mfaUI.status = { configured: true, verified: true }; mfaUI.setup = null; toast('Código confirmado.'); render();
+    });
+  } }, h('label', { class: 'field' }, h('span', {}, 'Código de 6 dígitos do app'), code),
+    h('button', { class: 'btn red block', type: 'submit' }, 'Confirmar'));
+  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'), h('h2', { class: 'title' }, 'Verificação em 2 etapas'));
+  if (!mfaUI.status.configured) {
+    if (!mfaUI.setup) {
+      main.append(h('section', { class: 'card' },
+        h('p', {}, 'Para proteger as ferramentas de ADM, o painel exige um código do seu celular, além da senha. Mesmo que alguém descubra sua senha, não entra no painel sem o seu celular.'),
+        h('p', { class: 'muted' }, 'Instale um app autenticador gratuito: Google Authenticator, Microsoft Authenticator ou Aegis (Android, código aberto).'),
+        h('button', { class: 'btn red block', onclick: () => act(async () => { mfaUI.setup = await api('POST', '/api/admin/mfa/setup'); render(); }) }, 'Gerar minha chave')));
+      return;
+    }
+    const groups = mfaUI.setup.secret.match(/.{1,4}/g).join(' ');
+    main.append(h('section', { class: 'card' },
+      h('ol', { class: 'steps' },
+        h('li', {}, 'No app autenticador, toque em “+” e escolha “Inserir chave de configuração” (ou “Digitar chave”).'),
+        h('li', {}, 'Nome da conta: Lendas do Brasil. Tipo: baseado em tempo.'),
+        h('li', {}, 'Digite esta chave:', h('code', { class: 'secret' }, groups)),
+        h('li', {}, 'Digite abaixo o código de 6 dígitos que o app mostrar.')),
+      h('p', { class: 'muted' }, 'Não mande essa chave para ninguém nem tire print. Ela só aparece agora.'),
+      form));
+    return;
+  }
+  main.append(h('section', { class: 'card' },
+    h('p', {}, 'Abra o app autenticador e digite o código de Lendas do Brasil. A confirmação vale por 12 horas neste aparelho.'),
+    form));
+  code.focus();
 }
 
 // ---------- Invocação ----------

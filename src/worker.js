@@ -1,7 +1,8 @@
 // Lendas do Brasil Idle — servidor (Cloudflare Worker).
 // Regra de ouro: toda decisão de jogo acontece aqui. O navegador só pede e mostra.
 import {
-  hashPassword, randomHex, safeEqual, createSession, sessionCookie, getSessionUser, rateLimit, sha256Hex, readCookie,
+  hashPassword, randomHex, randomBytes, safeEqual, createSession, sessionCookie, getSessionUser, sessionToken, sha256Hex,
+  ipTag, hit, isBlocked, clearLimit, passwordProblem, base32Encode, verifyTotp,
 } from './auth.js';
 import {
   HEROES, CLASSES, ELEMENTS, MAPS, MAX_STAGE, RATES, PITY_5, NOVATO_LIMIT, NOVATO_COST, SUMMON_COST, SUMMON10_COST,
@@ -34,18 +35,24 @@ function winChance(ctx, enemies) {
 const GUARD = '(SELECT version FROM players WHERE user_id = ?) = ?';
 
 class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, code) { super(message); this.status = status; this.code = code; }
 }
+
+// Cabeçalhos de segurança em toda resposta da API.
+const SECURITY_HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
+};
 
 function json(data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      ...extra,
-    },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS, ...extra },
   });
 }
 
@@ -59,13 +66,10 @@ async function readBody(request) {
 
 // Bloqueia pedidos vindos de outros sites (CSRF), além do cookie SameSite=Strict.
 function checkOrigin(request) {
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site && site !== 'same-origin' && site !== 'none') throw new HttpError(403, 'Origem não permitida.');
   const origin = request.headers.get('Origin');
-  if (!origin) return;
-  if (origin !== new URL(request.url).origin) throw new HttpError(403, 'Origem não permitida.');
-}
-
-function clientIp(request) {
-  return request.headers.get('CF-Connecting-IP') || 'local';
+  if (origin && origin !== new URL(request.url).origin) throw new HttpError(403, 'Origem não permitida.');
 }
 
 export default {
@@ -75,15 +79,34 @@ export default {
       return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     }
     try {
-      if (request.method === 'POST') checkOrigin(request);
-      const handler = ROUTES[`${request.method} ${url.pathname}`];
+      if (!['GET', 'POST'].includes(request.method)) throw new HttpError(405, 'Método não permitido.');
+      if (request.method === 'POST') {
+        checkOrigin(request);
+        // todo POST precisa ser JSON: formulários de outros sites não conseguem mandar isso sem o navegador barrar
+        if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) throw new HttpError(415, 'Envie JSON.');
+      }
+      // Limitador da Cloudflare (memória, sem gastar banco): até 120 pedidos por minuto por IP.
+      if (env.LIMITER) {
+        const { success } = await env.LIMITER.limit({ key: await ipTag(request) });
+        if (!success) throw new HttpError(429, 'Muitos pedidos. Espere um minuto.');
+      }
+      const handler = Object.hasOwn(ROUTES, `${request.method} ${url.pathname}`) ? ROUTES[`${request.method} ${url.pathname}`] : null;
       if (!handler) throw new HttpError(404, 'Rota não encontrada.');
       return await handler(request, env, url);
     } catch (err) {
-      if (err instanceof HttpError) return json({ error: err.message }, err.status);
+      if (err instanceof HttpError) return json({ error: err.message, code: err.code }, err.status);
       console.error(err);
       return json({ error: 'Erro interno. Tente de novo.' }, 500);
     }
+  },
+
+  // Faxina diária (agendada no wrangler.toml): sessões vencidas e contadores velhos saem do banco.
+  async scheduled(event, env) {
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
+      env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - 86400000),
+    ]);
   },
 };
 
@@ -94,9 +117,15 @@ async function requireUser(request, env) {
 }
 
 // Ferramentas de ADM: o servidor confere no banco a cada pedido; o cliente nunca decide isso.
-async function requireAdmin(request, env) {
+// Além de ser ADM, a sessão precisa ter confirmado o código do app autenticador nas últimas 12 h.
+async function requireAdminBasic(request, env) {
   const user = await requireUser(request, env);
   if (!user.is_admin) throw new HttpError(403, 'Só para ADM.');
+  return user;
+}
+async function requireAdmin(request, env) {
+  const user = await requireAdminBasic(request, env);
+  if (!user.mfa) throw new HttpError(403, 'Confirme o código do app autenticador.', 'mfa_required');
   return user;
 }
 
@@ -302,27 +331,33 @@ function fightCooldown(p, now) {
 const ROUTES = {
   async 'POST /api/register'(request, env) {
     const db = env.DB;
-    if (!(await rateLimit(db, `reg:${clientIp(request)}`, 5, 3600000))) throw new HttpError(429, 'Muitas contas criadas. Espere um pouco.');
+    const ip = await ipTag(request);
+    if (!(await hit(db, `reg:${ip}`, 5, 3600000))) throw new HttpError(429, 'Muitas contas criadas. Espere um pouco.');
     const { username, password } = await readBody(request);
     if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,20}$/.test(username))
       throw new HttpError(400, 'Nome: 3 a 20 letras, números ou _.');
-    if (typeof password !== 'string' || password.length < 8 || password.length > 128)
-      throw new HttpError(400, 'Senha: de 8 a 128 caracteres.');
-    const exists = await db.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
-    if (exists) throw new HttpError(409, 'Esse nome já existe.');
+    const weak = passwordProblem(password, username);
+    if (weak) throw new HttpError(400, weak);
     const salt = randomHex(16);
     const hash = await hashPassword(password, salt);
     const now = Date.now();
-    const ins = await db.prepare('INSERT INTO users (username, pass_hash, pass_salt, created_at) VALUES (?, ?, ?, ?)')
-      .bind(username, hash, salt, now).run();
-    const uid = ins.meta.last_row_id;
-    await db.batch([
-      db.prepare('INSERT INTO players (user_id, patacas, last_claim, party, energy_at) VALUES (?, ?, ?, ?, ?)')
-        .bind(uid, STARTING_PATACAS, now, JSON.stringify(STARTER_HEROES), now),
-      ...STARTER_HEROES.map((k, i) => db.prepare('INSERT INTO heroes (user_id, hero_key, created_at) VALUES (?, ?, ?)').bind(uid, k, now + i)),
-    ]);
-    const token = await createSession(db, uid);
-    return json({ ok: true }, 201, { 'Set-Cookie': sessionCookie(token, new URL(request.url).protocol === 'https:') });
+    // tudo num lote só: ou a conta nasce completa, ou não nasce
+    const byName = 'SELECT id FROM users WHERE username = ?';
+    try {
+      await db.batch([
+        db.prepare('INSERT INTO users (username, pass_hash, pass_salt, created_at) VALUES (?, ?, ?, ?)').bind(username, hash, salt, now),
+        db.prepare(`INSERT INTO players (user_id, patacas, last_claim, party, energy_at) SELECT id, ?, ?, ?, ? FROM users WHERE username = ?`)
+          .bind(STARTING_PATACAS, now, JSON.stringify(STARTER_HEROES), now, username),
+        ...STARTER_HEROES.map((k, i) => db.prepare(`INSERT INTO heroes (user_id, hero_key, created_at) SELECT id, ?, ? FROM users WHERE username = ?`)
+          .bind(k, now + i, username)),
+      ]);
+    } catch (e) {
+      if (/UNIQUE/i.test(String(e?.message))) throw new HttpError(409, 'Esse nome já existe.');
+      throw e;
+    }
+    const { id } = await db.prepare(byName).bind(username).first();
+    const token = await createSession(db, id);
+    return json({ ok: true }, 201, { 'Set-Cookie': sessionCookie(token) });
   },
 
   async 'POST /api/login'(request, env) {
@@ -330,21 +365,71 @@ const ROUTES = {
     const { username, password } = await readBody(request);
     if (typeof username !== 'string' || typeof password !== 'string' || username.length > 20 || password.length > 128)
       throw new HttpError(400, 'Dados inválidos.');
-    const okIp = await rateLimit(db, `login-ip:${clientIp(request)}`, 20, 900000);
-    const okUser = await rateLimit(db, `login-user:${username.toLowerCase()}`, 10, 900000);
-    if (!okIp || !okUser) throw new HttpError(429, 'Muitas tentativas. Espere 15 minutos.');
+    const ip = await ipTag(request);
+    const userKey = `login-fail-user:${username.toLowerCase()}`;
+    const ipKey = `login-fail-ip:${ip}`;
+    // só erros contam: quem acerta a senha não é bloqueado por tentativas de terceiros vindas de outro IP
+    if (await isBlocked(db, ipKey, 20, 900000) || await isBlocked(db, `${userKey}:${ip}`, 8, 900000) || await isBlocked(db, userKey, 50, 3600000))
+      throw new HttpError(429, 'Muitas tentativas erradas. Espere 15 minutos.');
     const u = await db.prepare('SELECT id, pass_hash, pass_salt FROM users WHERE username = ?').bind(username).first();
+    // calcula o hash mesmo sem usuário, para não revelar quais nomes existem pelo tempo de resposta
     const hash = await hashPassword(password, u ? u.pass_salt : '00'.repeat(16));
-    if (!u || !safeEqual(hash, u.pass_hash)) throw new HttpError(401, 'Nome ou senha incorretos.');
+    if (!u || !safeEqual(hash, u.pass_hash)) {
+      await Promise.all([hit(db, ipKey, 20, 900000), hit(db, `${userKey}:${ip}`, 8, 900000), hit(db, userKey, 50, 3600000)]);
+      throw new HttpError(401, 'Nome ou senha incorretos.');
+    }
+    await clearLimit(db, `${userKey}:${ip}`);
     const token = await createSession(db, u.id);
-    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(token, new URL(request.url).protocol === 'https:') });
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(token) });
   },
 
   async 'POST /api/logout'(request, env) {
-    const token = readCookie(request, 'sid');
-    if (token && /^[0-9a-f]{64}$/.test(token))
-      await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
-    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(null, new URL(request.url).protocol === 'https:') });
+    const token = sessionToken(request);
+    if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(null) });
+  },
+
+  // Sai de todos os aparelhos (útil se esqueceu a conta logada em outro lugar).
+  async 'POST /api/logout-all'(request, env) {
+    const user = await requireUser(request, env);
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(null) });
+  },
+
+  // ---------- Verificação em 2 etapas do ADM ----------
+  async 'GET /api/admin/mfa'(request, env) {
+    const user = await requireAdminBasic(request, env);
+    return json({ configured: user.mfaConfigured, verified: user.mfa });
+  },
+
+  async 'POST /api/admin/mfa/setup'(request, env) {
+    const user = await requireAdminBasic(request, env);
+    if (user.mfaConfigured) throw new HttpError(400, 'A verificação em 2 etapas já está configurada.');
+    const secret = base32Encode(randomBytes(20));
+    await env.DB.prepare('UPDATE users SET totp_pending = ? WHERE id = ? AND totp_secret IS NULL').bind(secret, user.id).run();
+    const label = encodeURIComponent(`Lendas do Brasil:${user.username}`);
+    return json({ secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('Lendas do Brasil')}&period=30&digits=6` });
+  },
+
+  async 'POST /api/admin/mfa/verify'(request, env) {
+    const user = await requireAdminBasic(request, env);
+    const db = env.DB;
+    if (!(await hit(db, `mfa:${user.id}`, 6, 900000))) throw new HttpError(429, 'Muitas tentativas. Espere 15 minutos.');
+    const { code } = await readBody(request);
+    const row = await db.prepare('SELECT totp_secret, totp_pending, totp_last FROM users WHERE id = ?').bind(user.id).first();
+    const secret = row.totp_secret || row.totp_pending;
+    if (!secret) throw new HttpError(400, 'Configure a verificação primeiro.');
+    const counter = await verifyTotp(secret, typeof code === 'string' ? code.replace(/\s/g, '') : '', row.totp_last);
+    if (counter == null) throw new HttpError(400, 'Código incorreto ou vencido.');
+    const now = Date.now();
+    await db.batch([
+      row.totp_secret
+        ? db.prepare('UPDATE users SET totp_last = ? WHERE id = ? AND totp_last < ?').bind(counter, user.id, counter)
+        : db.prepare('UPDATE users SET totp_secret = totp_pending, totp_pending = NULL, totp_last = ? WHERE id = ? AND totp_secret IS NULL').bind(counter, user.id),
+      db.prepare('UPDATE sessions SET mfa_at = ? WHERE token_hash = ?').bind(now, user.tokenHash),
+    ]);
+    await clearLimit(db, `mfa:${user.id}`);
+    return json({ ok: true });
   },
 
   async 'GET /api/catalog'() {

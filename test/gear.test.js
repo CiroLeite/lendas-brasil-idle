@@ -20,7 +20,7 @@ function client(env) {
 async function newPlayer(name = 'gear') {
   const env = { DB: createDb() };
   const api = client(env);
-  await api('POST', '/api/register', { username: name, password: 'senhaforte1' });
+  await api('POST', '/api/register', { username: name, password: 'umaSenhaBoa9' });
   return { env, api };
 }
 

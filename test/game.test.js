@@ -9,6 +9,15 @@ import { fullStats } from '../src/game/gear.js';
 
 const ORIGIN = 'https://jogo.test';
 
+async function enableMfa(api) {
+  const { totpAt } = await import('../src/auth.js');
+  const r = await api('POST', '/api/admin/mfa/setup');
+  const code = await totpAt(r.body.secret, Math.floor(Date.now() / 30000));
+  const v = await api('POST', '/api/admin/mfa/verify', { code });
+  if (v.status !== 200) throw new Error('mfa: ' + JSON.stringify(v.body));
+  return r.body.secret;
+}
+
 function client(env) {
   let cookie = '';
   return async function call(method, path, body, headers = {}) {
@@ -27,7 +36,7 @@ function client(env) {
 test('cadastro, login e estado inicial', async () => {
   const env = { DB: createDb() };
   const api = client(env);
-  let r = await api('POST', '/api/register', { username: 'tester', password: 'senhaforte1' });
+  let r = await api('POST', '/api/register', { username: 'tester', password: 'umaSenhaBoa9' });
   assert.equal(r.status, 201);
   r = await api('GET', '/api/state');
   assert.equal(r.status, 200);
@@ -39,9 +48,9 @@ test('cadastro, login e estado inicial', async () => {
   const other = client(env);
   r = await other('POST', '/api/login', { username: 'tester', password: 'errada123' });
   assert.equal(r.status, 401);
-  r = await other('POST', '/api/login', { username: 'TESTER', password: 'senhaforte1' });
+  r = await other('POST', '/api/login', { username: 'TESTER', password: 'umaSenhaBoa9' });
   assert.equal(r.status, 200);
-  r = await other('POST', '/api/register', { username: 'tester', password: 'senhaforte1' });
+  r = await other('POST', '/api/register', { username: 'tester', password: 'umaSenhaBoa9' });
   assert.equal(r.status, 409);
 });
 
@@ -55,7 +64,7 @@ test('sem login não acessa nada', async () => {
 test('bloqueia pedido de outro site (CSRF)', async () => {
   const env = { DB: createDb() };
   const api = client(env);
-  await api('POST', '/api/register', { username: 'csrf', password: 'senhaforte1' });
+  await api('POST', '/api/register', { username: 'csrf', password: 'umaSenhaBoa9' });
   const r = await api('POST', '/api/summon', { banner: 'padrao', count: 1 }, { Origin: 'https://malvado.com' });
   assert.equal(r.status, 403);
 });
@@ -63,7 +72,7 @@ test('bloqueia pedido de outro site (CSRF)', async () => {
 test('luta, avanço e idle calculados no servidor', async () => {
   const env = { DB: createDb() };
   const api = client(env);
-  await api('POST', '/api/register', { username: 'lutador', password: 'senhaforte1' });
+  await api('POST', '/api/register', { username: 'lutador', password: 'umaSenhaBoa9' });
   // não pode pular estágio
   let r = await api('POST', '/api/fight', { stage: 5 });
   assert.equal(r.status, 400);
@@ -90,7 +99,7 @@ test('luta, avanço e idle calculados no servidor', async () => {
 test('invocação cobra, respeita saldo e registra', async () => {
   const env = { DB: createDb() };
   const api = client(env);
-  await api('POST', '/api/register', { username: 'invocador', password: 'senhaforte1' });
+  await api('POST', '/api/register', { username: 'invocador', password: 'umaSenhaBoa9' });
   let r = await api('POST', '/api/summon', { banner: 'novato', count: 10 });
   assert.equal(r.status, 200);
   assert.equal(r.body.results.length, 10);
@@ -148,7 +157,7 @@ test('tabela de poder recomendado está atualizada com o balanceamento', async (
 test('estágio mostra poder recomendado e chance de vitória da party', async () => {
   const env = { DB: createDb() };
   const api = client(env);
-  await api('POST', '/api/register', { username: 'poder', password: 'senhaforte1' });
+  await api('POST', '/api/register', { username: 'poder', password: 'umaSenhaBoa9' });
   let r = await api('GET', '/api/stage?n=1');
   assert.ok(r.body.recPower > 0);
   assert.ok(r.body.winChance >= 0.5, 'party inicial deve ter boa chance no estágio 1');
@@ -164,13 +173,17 @@ test('ADM: só conta marcada usa as ferramentas, e tudo fica registrado', async 
   const env = { DB: createDb() };
   const adm = client(env);
   const outro = client(env);
-  await adm('POST', '/api/register', { username: 'chefe', password: 'senhaforte1' });
-  await outro('POST', '/api/register', { username: 'jogador', password: 'senhaforte1' });
+  await adm('POST', '/api/register', { username: 'chefe', password: 'umaSenhaBoa9' });
+  await outro('POST', '/api/register', { username: 'jogador', password: 'umaSenhaBoa9' });
   let r = await adm('POST', '/api/admin/grant', { username: 'chefe', gold: 1000 });
   assert.equal(r.status, 403, 'sem marca de ADM é recusado');
   r = await outro('GET', '/api/admin/players');
   assert.equal(r.status, 403);
   env.DB.raw.exec("UPDATE users SET is_admin = 1 WHERE username = 'chefe'");
+  r = await adm('POST', '/api/admin/grant', { username: 'chefe', gold: 1000 });
+  assert.equal(r.status, 403, 'ADM sem 2 etapas é recusado');
+  assert.equal(r.body.code, 'mfa_required');
+  await enableMfa(adm);
   r = await adm('POST', '/api/admin/grant', { username: 'chefe', gold: 1000, patacas: 500, minerio: 20 });
   assert.equal(r.status, 200);
   assert.equal(r.body.state.patacas, 2000);
@@ -194,13 +207,16 @@ test('ADM: só conta marcada usa as ferramentas, e tudo fica registrado', async 
 test('ADM: modo livre não gasta recursos e só funciona para ADM', async () => {
   const env = { DB: createDb() };
   const adm = client(env);
-  await adm('POST', '/api/register', { username: 'livre', password: 'senhaforte1' });
+  await adm('POST', '/api/register', { username: 'livre', password: 'umaSenhaBoa9' });
   let r = await adm('POST', '/api/admin/free-mode', { on: true });
   assert.equal(r.status, 403, 'conta comum não liga');
   env.DB.raw.exec("UPDATE users SET free_mode = 1 WHERE username = 'livre'");
   r = await adm('GET', '/api/state');
   assert.equal(r.body.user.free, false, 'flag sozinha não vale sem ser ADM');
   env.DB.raw.exec("UPDATE users SET is_admin = 1 WHERE username = 'livre'");
+  r = await adm('GET', '/api/state');
+  assert.equal(r.body.user.free, false, 'modo livre exige 2 etapas em dia');
+  await enableMfa(adm);
   r = await adm('POST', '/api/admin/free-mode', { on: true });
   assert.equal(r.body.state.user.free, true);
   env.DB.raw.exec('UPDATE players SET patacas = 0, gold = 0, minerio = 0, protecao = 0, energy = 0');
@@ -225,14 +241,22 @@ test('ADM: modo livre não gasta recursos e só funciona para ADM', async () => 
 test('código do painel ADM só é entregue para ADM', async () => {
   const env = { DB: createDb() };
   const api = client(env);
-  await api('POST', '/api/register', { username: 'curioso', password: 'senhaforte1' });
+  await api('POST', '/api/register', { username: 'curioso', password: 'umaSenhaBoa9' });
   let res = await worker.fetch(new Request(ORIGIN + '/api/admin/ui.js'), env);
   assert.equal(res.status, 401, 'sem login');
   const cookie = (await worker.fetch(new Request(ORIGIN + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
-    body: JSON.stringify({ username: 'curioso', password: 'senhaforte1' }) }), env)).headers.get('Set-Cookie').split(';')[0];
+    body: JSON.stringify({ username: 'curioso', password: 'umaSenhaBoa9' }) }), env)).headers.get('Set-Cookie').split(';')[0];
   res = await worker.fetch(new Request(ORIGIN + '/api/admin/ui.js', { headers: { Cookie: cookie } }), env);
   assert.equal(res.status, 403, 'jogador comum não recebe');
   env.DB.raw.exec("UPDATE users SET is_admin = 1 WHERE username = 'curioso'");
+  res = await worker.fetch(new Request(ORIGIN + '/api/admin/ui.js', { headers: { Cookie: cookie } }), env);
+  assert.equal(res.status, 403, 'ADM sem 2 etapas não recebe');
+  const call = async (method, path, body) => {
+    const rr = await worker.fetch(new Request(ORIGIN + path, { method, headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: cookie },
+      body: body === undefined ? undefined : JSON.stringify(body) }), env);
+    return { status: rr.status, body: await rr.json() };
+  };
+  await enableMfa(call);
   res = await worker.fetch(new Request(ORIGIN + '/api/admin/ui.js', { headers: { Cookie: cookie } }), env);
   assert.equal(res.status, 200);
   assert.match(await res.text(), /export function viewAdmin/);

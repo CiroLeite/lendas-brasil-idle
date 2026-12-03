@@ -1,8 +1,14 @@
-// Senhas com PBKDF2-SHA256 (WebCrypto nativo do Cloudflare), sessões por token aleatório
-// guardado só como hash no banco, cookie HttpOnly + Secure + SameSite=Strict.
+// Contas e sessões.
+// - Senhas: PBKDF2-SHA256 com sal aleatório por conta (WebCrypto nativo do Cloudflare).
+// - Sessões: token aleatório de 256 bits; no banco fica só o hash. Cookie __Host- (só HTTPS, só este site),
+//   HttpOnly (JavaScript não lê) e SameSite=Strict (não vai em pedidos de outros sites).
+// - Verificação em 2 etapas (TOTP, app autenticador) para contas ADM.
 
 const ITERATIONS = 100000; // limite máximo do PBKDF2 no Cloudflare Workers
 const SESSION_DAYS = 30;
+const MAX_SESSIONS = 10; // aparelhos logados ao mesmo tempo por conta
+export const COOKIE = '__Host-sid';
+export const MFA_TTL_MS = 12 * 60 * 60 * 1000; // ADM confirma o código a cada 12 h
 const enc = new TextEncoder();
 
 export function toHex(buf) {
@@ -11,11 +17,12 @@ export function toHex(buf) {
 function fromHex(hex) {
   return new Uint8Array(hex.match(/.{2}/g).map(h => parseInt(h, 16)));
 }
-export function randomHex(bytes) {
-  const a = new Uint8Array(bytes);
+export function randomBytes(n) {
+  const a = new Uint8Array(n);
   crypto.getRandomValues(a);
-  return toHex(a);
+  return a;
 }
+export function randomHex(bytes) { return toHex(randomBytes(bytes)); }
 
 export async function hashPassword(password, saltHex) {
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -36,17 +43,44 @@ export async function sha256Hex(text) {
   return toHex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
 }
 
+// IP vira um apelido (hash) antes de ir para o banco: serve para limitar abuso sem guardar o IP.
+export async function ipTag(request) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  return (await sha256Hex(`lendas-ip:${ip}`)).slice(0, 24);
+}
+
+// ---------- Senhas ----------
+const WEAK = new Set(['12345678', '123456789', '1234567890', '87654321', '11111111', '00000000', 'password', 'password1',
+  'senha123', 'senha1234', 'qwerty123', 'qwertyui', 'abcdefgh', 'abc12345', 'iloveyou', 'brasil123', 'flamengo',
+  'corinthians', 'palmeiras', 'saopaulo', 'vasco123', 'gremio123', 'internacional', 'admin123', 'administrador',
+  'lendas123', 'mudar123', 'teste123', 'q1w2e3r4', '1q2w3e4r', 'asdfghjk', 'zxcvbnm1']);
+
+export function passwordProblem(password, username) {
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) return 'Senha: de 8 a 128 caracteres.';
+  const low = password.toLowerCase();
+  if (WEAK.has(low)) return 'Essa senha é muito comum. Escolha outra.';
+  if (/^(.)\1+$/.test(password)) return 'Senha fraca: não repita o mesmo caractere.';
+  if (username && low.includes(username.toLowerCase())) return 'A senha não pode conter seu nome de jogador.';
+  return null;
+}
+
+// ---------- Sessões ----------
 export async function createSession(db, userId) {
   const token = randomHex(32);
   const now = Date.now();
-  await db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-    .bind(await sha256Hex(token), userId, now, now + SESSION_DAYS * 86400000).run();
+  await db.batch([
+    db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+      .bind(await sha256Hex(token), userId, now, now + SESSION_DAYS * 86400000),
+    // mantém só as sessões mais novas e apaga as vencidas desta conta
+    db.prepare(`DELETE FROM sessions WHERE user_id = ? AND (expires_at < ? OR token_hash NOT IN
+      (SELECT token_hash FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?))`).bind(userId, now, userId, MAX_SESSIONS),
+  ]);
   return token;
 }
 
-export function sessionCookie(token, secure) {
+export function sessionCookie(token) {
   const maxAge = token ? SESSION_DAYS * 86400 : 0;
-  return `sid=${token || ''}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+  return `${COOKIE}=${token || ''}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 }
 
 export function readCookie(request, name) {
@@ -58,27 +92,97 @@ export function readCookie(request, name) {
   return null;
 }
 
-export async function getSessionUser(db, request) {
-  const token = readCookie(request, 'sid');
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const row = await db.prepare(
-    'SELECT u.id, u.username, u.is_admin, u.free_mode, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
-  ).bind(await sha256Hex(token)).first();
-  if (!row || row.expires_at < Date.now()) return null;
-  // modo livre só existe para ADM, conferido aqui no servidor
-  return { id: row.id, username: row.username, is_admin: !!row.is_admin, free: !!row.is_admin && !!row.free_mode, token };
+export function sessionToken(request) {
+  const token = readCookie(request, COOKIE);
+  return token && /^[0-9a-f]{64}$/.test(token) ? token : null;
 }
 
-// Limite de tentativas por janela de tempo (ex.: login por IP).
-export async function rateLimit(db, key, max, windowMs) {
+export async function getSessionUser(db, request) {
+  const token = sessionToken(request);
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const row = await db.prepare(
+    `SELECT u.id, u.username, u.is_admin, u.free_mode, u.totp_secret, s.expires_at, s.mfa_at
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`
+  ).bind(tokenHash).first();
+  if (!row || row.expires_at < Date.now()) return null;
+  const isAdmin = !!row.is_admin;
+  const mfa = isAdmin && !!row.totp_secret && row.mfa_at > Date.now() - MFA_TTL_MS;
+  return {
+    id: row.id, username: row.username, is_admin: isAdmin, tokenHash,
+    mfaConfigured: !!row.totp_secret, mfa,
+    // modo livre só vale para ADM com a verificação em 2 etapas em dia, conferido aqui no servidor
+    free: isAdmin && mfa && !!row.free_mode,
+  };
+}
+
+// ---------- Limite de tentativas (no banco, atômico) ----------
+// Soma 1 e devolve se ainda está dentro do limite. Um único comando: dois pedidos ao mesmo tempo não escapam.
+export async function hit(db, key, max, windowMs) {
   const now = Date.now();
+  const row = await db.prepare(
+    `INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       count = CASE WHEN ? - window_start > ? THEN 1 ELSE count + 1 END,
+       window_start = CASE WHEN ? - window_start > ? THEN ? ELSE window_start END
+     RETURNING count`
+  ).bind(key, now, now, windowMs, now, windowMs, now).first();
+  return row.count <= max;
+}
+
+// Só consulta, sem somar (para bloquear antes de tentar a senha).
+export async function isBlocked(db, key, max, windowMs) {
   const row = await db.prepare('SELECT count, window_start FROM rate_limits WHERE key = ?').bind(key).first();
-  if (!row || now - row.window_start > windowMs) {
-    await db.prepare('INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start')
-      .bind(key, now).run();
-    return true;
+  return !!row && Date.now() - row.window_start <= windowMs && row.count >= max;
+}
+
+export async function clearLimit(db, key) {
+  await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind(key).run();
+}
+
+// ---------- TOTP (RFC 6238), compatível com Google Authenticator, Authy, Microsoft Authenticator ----------
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+export function base32Encode(bytes) {
+  let bits = 0, value = 0, out = '';
+  for (const b of bytes) {
+    value = (value << 8) | b; bits += 8;
+    while (bits >= 5) { out += B32[(value >>> (bits - 5)) & 31]; bits -= 5; }
   }
-  if (row.count >= max) return false;
-  await db.prepare('UPDATE rate_limits SET count = count + 1 WHERE key = ?').bind(key).run();
-  return true;
+  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
+  return out;
+}
+function base32Decode(str) {
+  let bits = 0, value = 0;
+  const out = [];
+  for (const c of str.replace(/=+$/, '')) {
+    const i = B32.indexOf(c);
+    if (i < 0) throw new Error('base32');
+    value = (value << 5) | i; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+
+export async function totpAt(secretB32, counter) {
+  const key = await crypto.subtle.importKey('raw', base32Decode(secretB32), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const msg = new ArrayBuffer(8);
+  const view = new DataView(msg);
+  view.setUint32(0, Math.floor(counter / 2 ** 32));
+  view.setUint32(4, counter >>> 0);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg));
+  const off = mac[mac.length - 1] & 15;
+  const code = ((mac[off] & 127) << 24 | mac[off + 1] << 16 | mac[off + 2] << 8 | mac[off + 3]) % 1e6;
+  return String(code).padStart(6, '0');
+}
+
+// Aceita o código atual e o vizinho (relógio do celular adiantado/atrasado até 30 s).
+// Devolve o contador usado, para impedir reaproveitar o mesmo código.
+export async function verifyTotp(secretB32, code, lastCounter = 0, now = Date.now()) {
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return null;
+  const cur = Math.floor(now / 30000);
+  for (const c of [cur - 1, cur, cur + 1]) {
+    if (c <= lastCounter) continue;
+    if (safeEqual(await totpAt(secretB32, c), code)) return c;
+  }
+  return null;
 }

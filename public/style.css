@@ -295,3 +295,9 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .log { margin: 4px 0; font-size: 12px; }
 .free-badge { margin-left: 6px; background: var(--ochre); color: var(--ink); font-weight: 800; padding: 0 6px; border-radius: 4px; font-size: 10px; text-transform: uppercase; }
 .free-card.on { background: #fff4dc; border-color: var(--red); }
+
+.switch-link.inline { width: auto; margin-top: 0; }
+.steps { padding-left: 20px; line-height: 1.5; }
+.steps li { margin-bottom: 8px; }
+.secret { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; font-weight: 800; letter-spacing: .06em;
+  background: #fffaf0; border: 2px dashed var(--ink); border-radius: 6px; padding: 8px; margin-top: 6px; word-break: break-all; user-select: all; }
