@@ -4,7 +4,8 @@ import worker from '../src/worker.js';
 import { createDb } from './d1-shim.js';
 import { rollMany } from '../src/game/gacha.js';
 import { simulate, buildParty, buildEnemies } from '../src/game/combat.js';
-import { stageInfo, MAX_STAGE } from '../src/game/data.js';
+import { stageInfo, MAX_STAGE, heroStats } from '../src/game/data.js';
+import { fullStats } from '../src/game/gear.js';
 
 const ORIGIN = 'https://jogo.test';
 
@@ -128,10 +129,12 @@ test('combate é determinístico pela semente e termina', () => {
   }
 });
 
-test('curva de dificuldade: party nível máximo vence o último chefe, nível 1 não', () => {
-  const lvl = l => [{ hero_key: 'ze_gibao', level: l }, { hero_key: 'toinha', level: l }, { hero_key: 'benedita', level: l }, { hero_key: 'tonho', level: l }];
+test('curva de dificuldade: chefe final pede nível máximo com equipamento', () => {
+  const gear = ['arma', 'armadura', 'acessorio'].map(slot => ({ kind: 'equip', slot, rarity: 3, level: 10, subs: [] }));
+  const party = l => ['ze_gibao', 'toinha', 'benedita', 'tonho'].map(k => ({ hero_key: k, level: l, stats: fullStats(heroStats(k, l), gear) }));
   let wins = 0;
-  for (let s = 1; s <= 20; s++) if (simulate(buildParty(lvl(30)), buildEnemies(stageInfo(MAX_STAGE).enemies), s).win) wins++;
-  assert.ok(wins >= 10, `nível 30 deveria vencer o estágio 30 na maioria das vezes (venceu ${wins}/20)`);
-  assert.equal(simulate(buildParty(lvl(1)), buildEnemies(stageInfo(MAX_STAGE).enemies), 1).win, false);
+  for (let s = 1; s <= 20; s++) if (simulate(buildParty(party(30)), buildEnemies(stageInfo(MAX_STAGE).enemies), s).win) wins++;
+  assert.ok(wins >= 12, `equipada no nível 30 deveria vencer o estágio 30 (venceu ${wins}/20)`);
+  const naked = ['ze_gibao', 'toinha', 'benedita', 'tonho'].map(k => ({ hero_key: k, level: 1 }));
+  assert.equal(simulate(buildParty(naked), buildEnemies(stageInfo(MAX_STAGE).enemies), 1).win, false);
 });

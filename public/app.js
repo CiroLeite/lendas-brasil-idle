@@ -1,9 +1,15 @@
 // Cliente do jogo: só mostra o que o servidor manda e envia pedidos.
 // Nenhuma regra de jogo (chance, dano, recompensa) é decidida aqui.
-import { heroSvg, enemySvg, ICONS } from './art.js';
+import { heroSvg, enemySvg, patuaSvg, equipSvg, stickerSvg, ICONS } from './art.js';
 
-const S = { catalog: null, state: null, fetchedAt: 0, tab: 'base', selStage: null, stageInfo: null,
-  partyEdit: null, summon: null, busy: false };
+const S = {
+  catalog: null, state: null, fetchedAt: 0, tab: 'base', busy: false,
+  campView: 'campanha', selStage: null, stageInfo: null,
+  dungeon: { id: 'gruta', floor: 1, runs: 1 },
+  partyEdit: null, heroDetail: null, picker: null,
+  bagView: 'patua', itemDetail: null, sellArmed: null, protect: false,
+  summon: null,
+};
 const app = document.getElementById('app');
 
 // ---------- utilitários ----------
@@ -25,6 +31,19 @@ const stars = r => h('span', { class: 'stars' }, '★'.repeat(r));
 const elTag = el => h('span', { class: `el-tag el-${el}` }, S.catalog.elements[el].name);
 const bar = (pct, cls = '') => h('div', { class: `bar ${cls}` }, h('span', { width: `${Math.max(0, Math.min(100, pct))}%` }));
 const token = (cls, el, rarity, size) => h('span', { class: 'token', html: heroSvg(cls, el, rarity, size) });
+const svg = html => h('span', { class: 'token', html });
+const pct = x => `${Math.round(x * 100)}%`;
+function statLine(s, v) {
+  const st = S.catalog.stats[s];
+  return `${st.name} +${fmt(v)}${st.pct ? '%' : ''}`;
+}
+function itemArt(it, size = 56) {
+  return svg(it.kind === 'patua' ? patuaSvg(it.set, it.rarity, it.slot, size) : equipSvg(it.slot, it.rarity, size));
+}
+function itemTitle(it) {
+  return it.kind === 'patua' ? `Patuá ${it.setName} · encaixe ${it.slot}` : it.name;
+}
+function heroName(key) { return S.catalog.heroes[key]?.short || key; }
 
 let toastTimer;
 function toast(msg) {
@@ -32,7 +51,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
 }
 
 async function api(method, path, body) {
@@ -62,6 +81,20 @@ async function act(fn) {
 }
 
 function setState(st) { S.state = st; S.fetchedAt = Date.now(); }
+function go(tab, extra = {}) { Object.assign(S, { tab, partyEdit: null, heroDetail: null, picker: null, itemDetail: null, sellArmed: null }, extra); render(); window.scrollTo(0, 0); }
+
+function describeDrops(drops) {
+  const parts = [];
+  const items = drops.filter(d => d.type === 'item').length;
+  if (items) parts.push(`${items} item${items > 1 ? 's' : ''}`);
+  const st = drops.filter(d => d.type === 'sticker');
+  if (st.length) parts.push(`${st.length} figurinha${st.length > 1 ? 's' : ''}`);
+  const min = drops.filter(d => d.type === 'minerio').reduce((a, d) => a + d.v, 0);
+  if (min) parts.push(`${min} minério`);
+  const prot = drops.filter(d => d.type === 'protecao').reduce((a, d) => a + d.v, 0);
+  if (prot) parts.push(`${prot} Pedra de Proteção`);
+  return parts;
+}
 
 // ---------- início ----------
 async function boot() {
@@ -106,7 +139,7 @@ function renderLogin(mode = 'login') {
   );
   app.replaceChildren(h('div', { class: 'login' },
     h('div', { class: 'hero-title' },
-      h('span', { class: 'token', html: heroSvg('capoeirista', 'lua', 5, 96) }),
+      h('span', { class: 'token', html: heroSvg('vaqueiro', 'sol', 5, 96) }),
       h('h1', {}, 'Lendas do Brasil'),
       h('p', {}, 'Capítulo I — O Sertão')),
     form));
@@ -116,9 +149,9 @@ function renderLogin(mode = 'login') {
 // ---------- casca do jogo ----------
 function render() {
   const st = S.state;
-  const tabs = [['base', 'Base'], ['campanha', 'Campanha'], ['herois', 'Heróis'], ['invocar', 'Invocar']];
+  const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
   const main = h('main');
-  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, invocar: viewInvocar })[S.tab](main);
+  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar })[S.tab](main);
   app.replaceChildren(
     h('header', { class: 'topbar' },
       h('div', { class: 'brand' }, 'Lendas do Brasil', h('small', {}, st.user.name)),
@@ -126,9 +159,13 @@ function render() {
       h('span', { class: 'coin pataca', title: 'Patacas' }, h('i'), fmt(st.patacas))),
     main,
     h('nav', { class: 'tabs' }, h('div', { class: 'inner' }, tabs.map(([k, label]) =>
-      h('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; S.partyEdit = null; render(); window.scrollTo(0, 0); } },
-        h('span', { html: ICONS[k] }), label)))),
+      h('button', { class: S.tab === k ? 'on' : '', onclick: () => go(k) }, h('span', { html: ICONS[k] }), label)))),
   );
+}
+
+function segmented(options, current, onpick) {
+  return h('div', { class: 'seg' }, options.map(([k, label]) =>
+    h('button', { class: k === current ? 'on' : '', onclick: () => onpick(k) }, label)));
 }
 
 // ---------- Base ----------
@@ -137,18 +174,20 @@ function idleEstimate() {
   const st = S.state;
   const elapsed = Math.min(st.idle.elapsed + (Date.now() - S.fetchedAt), st.idle.capMs);
   const minutes = st.stageMax ? Math.floor(elapsed / 60000) : 0;
-  return { elapsed, minutes, gold: minutes * st.idle.rate.gold, xp: minutes * st.idle.rate.xp };
+  return { elapsed, minutes, gold: minutes * st.idle.rate.gold, xp: minutes * st.idle.rate.xp, minerio: Math.floor(minutes * st.idle.rate.minerio) };
 }
 
 function viewBase(main) {
   const st = S.state;
   const partyHeroes = st.party.map(k => st.heroes.find(x => x.key === k));
-  const goldEl = h('b'), xpEl = h('b'), timeEl = h('span', { class: 'muted' });
+  const goldEl = h('b'), xpEl = h('b'), minEl = h('b'), timeEl = h('span', { class: 'muted' });
   const idleBar = bar(0, 'idle');
   const claimBtn = h('button', { class: 'btn red block', onclick: () => act(async () => {
     const r = await api('POST', '/api/claim');
     setState(r.state);
-    let msg = `+${fmt(r.claimed.gold)} ouro, +${fmt(r.claimed.xp)} XP`;
+    let msg = `+${fmt(r.claimed.gold)} ouro, +${fmt(r.claimed.xp)} XP, +${fmt(r.claimed.minerio)} minério`;
+    const nst = r.claimed.stickers.reduce((a, s) => a + s.n, 0);
+    if (nst) msg += `, ${nst} figurinha${nst > 1 ? 's' : ''}`;
     if (r.levelUps.length) msg += ` · ${r.levelUps.length} herói(s) subiram de nível!`;
     toast(msg);
     render();
@@ -158,6 +197,7 @@ function viewBase(main) {
     const e = idleEstimate();
     goldEl.textContent = fmt(e.gold);
     xpEl.textContent = fmt(e.xp);
+    minEl.textContent = fmt(e.minerio);
     const hrs = Math.floor(e.elapsed / 3600000), mins = Math.floor((e.elapsed % 3600000) / 60000);
     timeEl.textContent = e.elapsed >= st.idle.capMs ? 'Limite de 12 h atingido — colete!' : `${hrs} h ${mins} min acumulados de 12 h`;
     idleBar.firstChild.style.width = `${(e.elapsed / st.idle.capMs) * 100}%`;
@@ -172,16 +212,19 @@ function viewBase(main) {
       h('div', { class: 'party' }, [0, 1, 2, 3].map(i => {
         const hero = partyHeroes[i];
         if (!hero) return h('div', { class: 'slot' }, h('div', { class: 'slot empty' }, '+'));
-        return h('div', { class: 'slot' }, token(hero.cls, hero.el, hero.rarity, 64),
+        return h('button', { class: 'slot plain', onclick: () => go('herois', { heroDetail: hero.key }) }, token(hero.cls, hero.el, hero.rarity, 64),
           h('div', { class: 'lv' }, `Nv ${hero.level}`), h('div', {}, hero.short));
       })),
-      h('button', { class: 'btn ghost small', onclick: () => { S.tab = 'herois'; S.partyEdit = [...st.party]; render(); } }, 'Trocar party')),
+      h('button', { class: 'btn ghost small', onclick: () => go('herois', { partyEdit: [...st.party] }) }, 'Trocar party')),
     h('section', { class: 'card' },
       h('div', { class: 'banner-ribbon' }, st.stageMax ? `Farmando no estágio ${Math.min(st.farmStage, st.stageMax)}` : 'Party parada'),
       st.stageMax
-        ? h('p', { class: 'muted' }, `A party luta sozinha, mesmo com o jogo fechado: ${fmt(st.idle.rate.gold)} ouro e ${fmt(st.idle.rate.xp)} XP por minuto.`)
-        : h('p', {}, 'Vença o estágio 1 na Campanha para a party começar a farmar sozinha.'),
-      h('div', { class: 'idle-box' }, h('div', {}, h('span', { class: 'muted' }, 'Ouro'), goldEl), h('div', {}, h('span', { class: 'muted' }, 'XP p/ cada herói'), xpEl)),
+        ? h('p', { class: 'muted' }, `A party luta sozinha, mesmo com o jogo fechado. Também acha figurinhas de vez em quando.`)
+        : h('p', {}, 'Vença o estágio 1 na aba Lutar para a party começar a farmar sozinha.'),
+      h('div', { class: 'idle-box three' },
+        h('div', {}, h('span', { class: 'muted' }, 'Ouro'), goldEl),
+        h('div', {}, h('span', { class: 'muted' }, 'XP/herói'), xpEl),
+        h('div', {}, h('span', { class: 'muted' }, 'Minério'), minEl)),
       idleBar, h('p', {}, timeEl), claimBtn),
     st.stageMax < st.maxStage ? h('section', { class: 'card row' },
       h('div', { class: 'grow' }, h('h3', {}, `Próximo: estágio ${st.stageMax + 1}`), h('span', { class: 'muted' }, 'Avançar libera ganhos maiores.')),
@@ -191,16 +234,15 @@ function viewBase(main) {
   tick();
 }
 
-// ---------- Campanha ----------
+// ---------- Lutar: campanha e masmorras ----------
 function openStage(n) {
-  S.tab = 'campanha';
-  S.selStage = n;
-  S.stageInfo = null;
-  render();
+  go('campanha', { campView: 'campanha', selStage: n, stageInfo: null });
   act(async () => { S.stageInfo = await api('GET', `/api/stage?n=${n}`); if (S.tab === 'campanha' && S.selStage === n) render(); });
 }
 
 function viewCampanha(main) {
+  main.append(segmented([['campanha', 'Campanha'], ['masmorras', 'Masmorras']], S.campView, k => { S.campView = k; render(); }));
+  if (S.campView === 'masmorras') return viewMasmorras(main);
   const st = S.state;
   for (const m of S.catalog.maps) {
     main.append(h('section', { class: 'card' },
@@ -224,7 +266,7 @@ function stagePanel() {
     h('div', { class: 'row spread' }, h('h3', {}, `${info?.boss ? 'Chefe · ' : ''}Estágio ${n}`), info ? h('span', { class: 'muted' }, `${fmt(info.rate.gold)} ouro/min`) : null),
     info ? h('div', { class: 'enemy-list' }, info.enemies.map(e =>
       h('div', { class: 'e' }, h('span', { class: 'token', html: enemySvg(e.el, e.boss, 30) }), e.name, ' ', elTag(e.el)))) : h('p', { class: 'muted' }, 'Carregando…'),
-    info && n > st.stageMax ? h('p', { class: 'muted' }, `Primeira vitória: ${fmt(info.firstClear.gold)} ouro e ${info.firstClear.patacas} patacas.`) : null,
+    info && n > st.stageMax ? h('p', { class: 'muted' }, `Primeira vitória: ${fmt(info.firstClear.gold)} ouro e ${info.firstClear.patacas} patacas${n % 3 === 0 ? ' + equipamento' : ''}${info.boss ? ' + Pedra de Proteção + figurinha do chefe' : ''}.`) : null,
     h('div', { class: 'row' },
       h('button', { class: 'btn red grow', onclick: () => fight(n) }, 'Lutar'),
       canFarm ? h('button', { class: 'btn ghost grow', disabled: st.farmStage === n, onclick: () => act(async () => {
@@ -236,16 +278,61 @@ function stagePanel() {
 function fight(n) {
   act(async () => {
     const r = await api('POST', '/api/fight', { stage: n });
-    await playBattle(r, n);
+    await playBattle(r, `Estágio ${n}`);
     setState(r.state);
-    if (r.win && r.rewards.firstClear && n < r.state.maxStage) S.selStage = n + 1, S.stageInfo = null;
+    if (r.win && r.rewards.firstClear && n < r.state.maxStage) { S.selStage = n + 1; S.stageInfo = null; }
     render();
-    if (S.selStage && !S.stageInfo) S.stageInfo = await api('GET', `/api/stage?n=${S.selStage}`), render();
+    if (S.selStage && !S.stageInfo) { S.stageInfo = await api('GET', `/api/stage?n=${S.selStage}`); render(); }
+  });
+}
+
+function viewMasmorras(main) {
+  const st = S.state;
+  const nextMs = st.energyNextMs - (Date.now() - S.fetchedAt);
+  main.append(h('section', { class: 'card row spread' },
+    h('div', {}, h('h3', {}, `Fôlego ${st.energy}/${st.energyMax}`),
+      h('span', { class: 'muted' }, st.energy >= st.energyMax ? 'Cheio.' : `+1 em ${Math.max(0, Math.ceil(nextMs / 60000))} min. Cada luta gasta 6.`)),
+    h('div', { class: 'grow' }, bar((st.energy / st.energyMax) * 100, 'xp'))));
+  for (const [id, d] of Object.entries(S.catalog.dungeons)) {
+    const open = st.stageMax >= d.unlock;
+    const best = st.dungeonMax[id] || 0;
+    const sel = S.dungeon.id === id;
+    const card = h('section', { class: `card dungeon ${sel ? 'sel' : ''} ${open ? '' : 'locked'}`, onclick: () => { if (open && !sel) { S.dungeon = { id, floor: Math.min(best + 1, d.floors), runs: S.dungeon.runs }; render(); } } },
+      h('div', { class: 'row' },
+        h('div', { class: 'row tight' }, d.sets.map(s => svg(patuaSvg(s, 3, '', 44)))),
+        h('div', { class: 'grow' }, h('h3', {}, d.name), elTag(d.el), ' ',
+          h('span', { class: 'muted' }, open ? `Andar máximo: ${best}/${d.floors}` : `Abre no estágio ${d.unlock}`))),
+      h('p', { class: 'muted' }, d.sets.map(s => `${S.catalog.sets[s].name} (${S.catalog.sets[s].desc})`).join(' · ')));
+    if (sel && open) {
+      const f = S.dungeon.floor;
+      const w = d.drops[f - 1];
+      card.append(
+        h('div', { class: 'floors' }, Array.from({ length: d.floors }, (_, i) => i + 1).map(n =>
+          h('button', { class: `chip ${n === f ? 'on' : ''}`, disabled: n > best + 1, onclick: e => { e.stopPropagation(); S.dungeon.floor = n; render(); } }, `A${n}`))),
+        h('p', { class: 'muted' }, `Chance de raridade no andar ${f}: ` + w.map((x, i) => x ? `${['Comum', 'Bom', 'Raro', 'Épico', 'Lendário'][i]} ${x}%` : null).filter(Boolean).join(' · ')),
+        h('div', { class: 'row' },
+          h('span', { class: 'muted' }, 'Repetir:'),
+          [1, 3, 5, 10].map(n => h('button', { class: `chip ${S.dungeon.runs === n ? 'on' : ''}`, onclick: e => { e.stopPropagation(); S.dungeon.runs = n; render(); } }, `${n}×`))),
+        h('button', { class: 'btn red block', disabled: st.energy < d.cost, onclick: e => { e.stopPropagation(); runDungeon(id, f, S.dungeon.runs); } },
+          `Entrar · ${d.cost * S.dungeon.runs} fôlego`));
+    }
+    main.append(card);
+  }
+}
+
+function runDungeon(id, floor, runs) {
+  act(async () => {
+    const r = await api('POST', '/api/dungeon', { id, floor, runs });
+    const wins = r.results.filter(Boolean).length;
+    await playBattle(r, `${S.catalog.dungeons[id].name} · A${floor}`, r.results.length > 1 ? `${wins} de ${r.results.length} vitórias` : null);
+    setState(r.state);
+    if (r.win && floor === (r.state.dungeonMax[id] || 0) && floor < S.catalog.dungeons[id].floors) S.dungeon.floor = floor + 1;
+    render();
   });
 }
 
 // ---------- Batalha (só animação do resultado que veio do servidor) ----------
-function playBattle(r, n) {
+function playBattle(r, title, summary) {
   return new Promise(resolve => {
     const nodes = {};
     let speed = 1, skip = false;
@@ -257,7 +344,7 @@ function playBattle(r, n) {
       nodes[u.id] = { el, hp, g, max: u.maxHp };
       return el;
     };
-    const caption = h('div', { class: 'caption' }, `Estágio ${n}`);
+    const caption = h('div', { class: 'caption' }, title);
     const allies = r.units.filter(u => u.side === 'ally').map(mk);
     const enemies = r.units.filter(u => u.side === 'enemy').map(mk);
     const speedBtn = h('button', { class: 'btn ghost small', onclick: () => { speed = speed === 1 ? 2.5 : 1; speedBtn.textContent = speed === 1 ? 'Velocidade 1×' : 'Velocidade 2,5×'; } }, 'Velocidade 1×');
@@ -297,11 +384,20 @@ function playBattle(r, n) {
       }
       caption.textContent = '';
       const rw = r.rewards;
+      const drops = r.drops || [];
+      const itemDrops = drops.filter(d => d.type === 'item');
+      const stickerDrops = drops.filter(d => d.type === 'sticker');
+      const other = describeDrops(drops.filter(d => d.type !== 'item' && d.type !== 'sticker'));
+      const anyWin = r.win || (r.results && r.results.some(Boolean));
       root.append(h('div', { class: 'result' }, h('div', { class: 'card' },
         h('h2', {}, r.win ? 'Vitória!' : 'Derrota'),
-        r.win
-          ? h('p', {}, rw.firstClear ? `Primeira vitória! +${fmt(rw.gold)} ouro e +${rw.patacas} patacas.` : `+${fmt(rw.gold)} ouro.`)
-          : h('p', {}, 'A party precisa ficar mais forte. Deixe ela farmando, colete o XP e tente de novo.'),
+        summary ? h('p', {}, summary) : null,
+        rw && r.win ? h('p', {}, rw.firstClear ? `Primeira vitória! +${fmt(rw.gold)} ouro e +${rw.patacas} patacas.` : `+${fmt(rw.gold)} ouro.`) : null,
+        !anyWin ? h('p', {}, 'A party precisa ficar mais forte: suba nível, equipe patuás e refine no ferreiro.') : null,
+        itemDrops.length || stickerDrops.length ? h('div', { class: 'drops' },
+          itemDrops.map(d => h('div', { class: 'drop' }, itemArt(d.item, 44), h('small', {}, d.item.kind === 'patua' ? d.item.rarityName : d.item.name.split(' ').slice(-1)[0]))),
+          stickerDrops.map(d => { const c = S.catalog.stickers[d.key]; return h('div', { class: 'drop' }, svg(stickerSvg(c.el || 'sol', c.boss, true, 36)), h('small', {}, 'Figurinha')); })) : null,
+        other.length ? h('p', { class: 'muted' }, `Também: ${other.join(', ')}.`) : null,
         h('button', { class: 'btn red block', onclick: () => { root.remove(); resolve(); } }, 'Continuar'))));
     })();
   });
@@ -309,13 +405,15 @@ function playBattle(r, n) {
 
 // ---------- Heróis ----------
 function viewHerois(main) {
+  if (S.picker) return viewPicker(main);
+  if (S.heroDetail) return viewHeroDetail(main);
   const st = S.state;
   const editing = S.partyEdit;
   const owned = new Set(st.heroes.map(x => x.key));
   if (editing) {
     main.append(h('section', { class: 'card' },
       h('h2', {}, 'Montar party'),
-      h('p', { class: 'muted' }, `Toque nos heróis para escolher até 4 (${editing.length}/4). A ordem importa pouco por enquanto; o Vaqueiro sempre puxa os ataques.`),
+      h('p', { class: 'muted' }, `Toque nos heróis para escolher até 4 (${editing.length}/4). O Vaqueiro sempre puxa os ataques.`),
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost grow', onclick: () => { S.partyEdit = null; render(); } }, 'Cancelar'),
         h('button', { class: 'btn red grow', disabled: !editing.length, onclick: () => act(async () => {
@@ -329,13 +427,12 @@ function viewHerois(main) {
   const list = h('div', { class: 'hero-list' });
   for (const hero of st.heroes) {
     const inParty = (editing || st.party).includes(hero.key);
-    const cls = S.catalog.classes[hero.cls];
+    const gear = st.items.filter(i => i.hero === hero.key);
     list.append(h('article', { class: `card hero-card ${inParty ? 'in-party' : ''}`, onclick: () => {
-      if (!editing) { S.partyEdit = [...st.party]; }
-      const e = S.partyEdit;
-      const i = e.indexOf(hero.key);
-      if (i >= 0) e.splice(i, 1);
-      else if (e.length < 4) e.push(hero.key);
+      if (!editing) { S.heroDetail = hero.key; render(); window.scrollTo(0, 0); return; }
+      const i = editing.indexOf(hero.key);
+      if (i >= 0) editing.splice(i, 1);
+      else if (editing.length < 4) editing.push(hero.key);
       else toast('A party já tem 4 heróis.');
       render();
     } },
@@ -344,10 +441,9 @@ function viewHerois(main) {
       h('div', { class: 'info' },
         h('div', { class: 'name' }, hero.name),
         h('div', { class: 'row' }, stars(hero.rarity), elTag(hero.el), h('span', { class: 'muted' }, `${hero.clsName} · ${hero.role}`)),
-        h('div', { class: 'row muted' }, h('span', {}, `Nv ${hero.level}/${hero.maxLevel}`), h('div', { class: 'grow' }, bar(hero.level >= hero.maxLevel ? 100 : (hero.xp / hero.xpNext) * 100, 'xp')),
-          hero.dupes ? h('span', {}, `+${hero.dupes} cópia${hero.dupes > 1 ? 's' : ''}`) : null),
-        h('div', { class: 'stats' }, ['hp', 'atk', 'def', 'spd'].map(k => h('span', { class: 'muted' }, ({ hp: 'Vida', atk: 'Ataque', def: 'Defesa', spd: 'Veloc.' })[k], h('b', {}, fmt(hero.stats[k]))))),
-        h('div', { class: 'muted' }, `Habilidade: ${cls.skill.name} — ${cls.skill.desc}`))));
+        h('div', { class: 'row muted' }, h('span', {}, `Nv ${hero.level}/${hero.maxLevel}`), h('div', { class: 'grow' }, bar(hero.level >= hero.maxLevel ? 100 : (hero.xp / hero.xpNext) * 100, 'xp'))),
+        statGrid(hero.stats),
+        h('div', { class: 'muted' }, `${gear.filter(g => g.kind === 'patua').length}/6 patuás · ${gear.filter(g => g.kind === 'equip').length}/3 equipamentos`))));
   }
   for (const [key, d] of Object.entries(S.catalog.heroes)) {
     if (owned.has(key)) continue;
@@ -356,6 +452,192 @@ function viewHerois(main) {
         h('div', { class: 'muted' }, 'Ainda não encontrado. Aparece na Invocação.'))));
   }
   main.append(list);
+}
+
+function statGrid(s, base) {
+  const rows = [['hp', 'Vida'], ['atk', 'Ataque'], ['def', 'Defesa'], ['spd', 'Veloc.'], ['crit', 'Crítico'], ['cdmg', 'Dano crít.']];
+  return h('div', { class: 'stats six' }, rows.map(([k, label]) => {
+    const extra = base && base[k] != null && s[k] > base[k] ? h('em', {}, ` +${fmt(s[k] - base[k])}`) : null;
+    return h('span', { class: 'muted' }, label, h('b', {}, `${fmt(s[k])}${k === 'crit' || k === 'cdmg' ? '%' : ''}`, extra));
+  }));
+}
+
+function viewHeroDetail(main) {
+  const st = S.state;
+  const hero = st.heroes.find(x => x.key === S.heroDetail);
+  const cls = S.catalog.classes[hero.cls];
+  const gear = st.items.filter(i => i.hero === hero.key);
+  const slotBtn = (kind, slot) => {
+    const it = gear.find(g => g.kind === kind && g.slot === slot);
+    return h('button', { class: `gear-slot ${it ? 'full' : ''}`, onclick: () => { S.picker = { hero: hero.key, kind, slot }; render(); window.scrollTo(0, 0); } },
+      it ? itemArt(it, 50) : h('span', { class: 'empty-slot' }, kind === 'patua' ? slot : '+'),
+      h('small', {}, it ? `+${it.level}` : (kind === 'patua' ? 'Patuá' : S.catalog.equipSlots[slot])));
+  };
+  main.append(
+    h('button', { class: 'btn ghost small back', onclick: () => { S.heroDetail = null; render(); } }, '← Heróis'),
+    h('section', { class: 'card' },
+      h('div', { class: 'row' }, token(hero.cls, hero.el, hero.rarity, 84),
+        h('div', { class: 'grow' }, h('h2', {}, hero.name), h('div', { class: 'row' }, stars(hero.rarity), elTag(hero.el)),
+          h('div', { class: 'muted' }, `${hero.clsName} · ${hero.role} · Nv ${hero.level}/${hero.maxLevel}`))),
+      h('p', { class: 'muted' }, S.catalog.heroes[hero.key].bio),
+      statGrid(hero.stats, hero.base),
+      hero.stats.sets.length ? h('p', {}, h('b', {}, 'Conjuntos ativos: '), hero.stats.sets.map(s => S.catalog.sets[s].name).join(', ')) : null,
+      h('p', { class: 'muted' }, `${cls.skill.name}: ${cls.skill.desc}`)),
+    h('section', { class: 'card' },
+      h('h3', {}, 'Equipamentos'),
+      h('div', { class: 'gear-row' }, ['arma', 'armadura', 'acessorio'].map(s => slotBtn('equip', s)))),
+    h('section', { class: 'card' },
+      h('h3', {}, 'Patuás'),
+      h('p', { class: 'muted' }, 'Encaixes 1, 3 e 5 têm atributo fixo (ataque, defesa, vida). 2, 4 e 6 variam.'),
+      h('div', { class: 'gear-row six' }, ['1', '2', '3', '4', '5', '6'].map(s => slotBtn('patua', s)))),
+  );
+}
+
+function viewPicker(main) {
+  const st = S.state;
+  const { hero, kind, slot } = S.picker;
+  const current = st.items.find(i => i.hero === hero && i.kind === kind && i.slot === slot);
+  const options = st.items.filter(i => i.kind === kind && i.slot === slot && i.id !== current?.id)
+    .sort((a, b) => (a.hero ? 1 : 0) - (b.hero ? 1 : 0) || b.rarity - a.rarity || b.level - a.level);
+  const label = kind === 'patua' ? `Patuá · encaixe ${slot}` : S.catalog.equipSlots[slot];
+  main.append(
+    h('button', { class: 'btn ghost small back', onclick: () => { S.picker = null; render(); } }, `← ${heroName(hero)}`),
+    h('h2', { class: 'title' }, `${label} de ${heroName(hero)}`),
+    current ? h('section', { class: 'card' }, h('h3', {}, 'Equipado agora'), itemRow(current),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn ghost grow', onclick: () => act(async () => {
+          const r = await api('POST', '/api/equip', { itemId: current.id, hero: null });
+          setState(r.state); S.picker = null; render();
+        }) }, 'Tirar'),
+        h('button', { class: 'btn grow', onclick: () => go('mochila', { bagView: kind, itemDetail: current.id }) }, kind === 'patua' ? 'Melhorar' : 'Ferreiro'))) : null,
+    options.length ? h('div', { class: 'item-list' }, options.map(it => h('article', { class: 'card item-card', onclick: () => act(async () => {
+      const r = await api('POST', '/api/equip', { itemId: it.id, hero });
+      setState(r.state); S.picker = null; toast('Equipado!'); render();
+    }) }, itemRow(it))))
+      : h('p', { class: 'card muted' }, kind === 'patua' ? 'Nenhum patuá para esse encaixe. Eles caem nas Masmorras (aba Lutar).' : 'Nenhum equipamento desse tipo. Eles caem na Campanha.'),
+  );
+}
+
+function itemRow(it) {
+  const lines = it.kind === 'patua'
+    ? [h('b', {}, statLine(it.main.s, it.main.v)), ...it.subs.map(x => h('span', {}, statLine(x.s, x.v)))]
+    : [...Object.entries(it.stats).map(([k, v]) => h('b', {}, statLine(k, v))),
+      it.sticker ? h('span', {}, `Figurinha: ${S.catalog.stickers[it.sticker].name}`) : null];
+  return h('div', { class: 'row item-row' }, itemArt(it, 54),
+    h('div', { class: 'grow' },
+      h('div', { class: 'name' }, `${itemTitle(it)} +${it.level}`),
+      h('div', { class: 'muted' }, it.kind === 'patua' ? `${it.rarityName} · ${S.catalog.sets[it.set].desc}` : `Refino +${it.level}/20`,
+        it.hero ? ` · em ${heroName(it.hero)}` : ''),
+      h('div', { class: 'item-stats' }, lines)));
+}
+
+// ---------- Mochila ----------
+function viewMochila(main) {
+  const st = S.state;
+  if (S.itemDetail) {
+    const it = st.items.find(i => i.id === S.itemDetail);
+    if (it) return viewItemDetail(main, it);
+    S.itemDetail = null;
+  }
+  main.append(
+    h('div', { class: 'row spread' }, h('h2', { class: 'title' }, 'Mochila'), h('span', { class: 'muted' }, `${st.items.length}/${st.bagMax} itens`)),
+    h('div', { class: 'res-row' },
+      h('span', {}, h('b', {}, fmt(st.minerio)), ' minério'),
+      h('span', {}, h('b', {}, fmt(st.protecao)), ' Pedra de Proteção')),
+    segmented([['patua', 'Patuás'], ['equip', 'Ferreiro'], ['album', 'Álbum']], S.bagView, k => { S.bagView = k; S.sellArmed = null; render(); }));
+  if (S.bagView === 'album') return viewAlbum(main);
+  const items = st.items.filter(i => i.kind === S.bagView)
+    .sort((a, b) => (a.kind === 'patua' ? Number(a.slot) - Number(b.slot) : a.slot.localeCompare(b.slot)) || b.rarity - a.rarity || b.level - a.level);
+  if (!items.length) {
+    main.append(h('p', { class: 'card muted' }, S.bagView === 'patua'
+      ? 'Nenhum patuá ainda. Vença o estágio 5 e entre na Gruta do Mandacaru, na aba Lutar → Masmorras.'
+      : 'Nenhum equipamento.'));
+    return;
+  }
+  if (S.bagView === 'equip') main.append(h('p', { class: 'muted' }, 'Toque num equipamento para refinar no ferreiro. Até +10 é garantido; depois pode falhar e perder nível.'));
+  main.append(h('div', { class: 'item-list' }, items.map(it =>
+    h('article', { class: 'card item-card', onclick: () => { S.itemDetail = it.id; S.sellArmed = null; render(); window.scrollTo(0, 0); } }, itemRow(it)))));
+}
+
+function viewItemDetail(main, it) {
+  const st = S.state;
+  const back = h('button', { class: 'btn ghost small back', onclick: () => { S.itemDetail = null; S.sellArmed = null; render(); } }, '← Mochila');
+  const card = h('section', { class: 'card' }, itemRow(it));
+  const actions = h('section', { class: 'card' });
+  if (it.kind === 'patua') {
+    const next = it.level < 12 && (it.level + 1) % 3 === 0 ? 'No próximo nível ganha um atributo novo ou reforça um existente.' : '';
+    actions.append(h('h3', {}, `Melhorar (+${it.level}/12)`),
+      it.upgradeCost != null ? h('p', { class: 'muted' }, `Custo: ${fmt(it.upgradeCost)} ouro. Sempre dá certo. ${next}`) : h('p', { class: 'muted' }, 'No máximo.'),
+      h('button', { class: 'btn red block', disabled: it.upgradeCost == null || st.gold < it.upgradeCost, onclick: () => act(async () => {
+        const r = await api('POST', '/api/patua/upgrade', { itemId: it.id });
+        setState(r.state);
+        toast(r.changed ? `+${r.level}! ${r.changed.added ? 'Novo' : 'Reforço'}: ${statLine(r.changed.s, r.changed.v)}` : `Subiu para +${r.level}`);
+        render();
+      }) }, 'Melhorar'));
+  } else {
+    const rf = it.refine;
+    if (rf) {
+      const risky = rf.target > 10;
+      const protectBox = h('input', { type: 'checkbox', id: 'protect', checked: S.protect || null, disabled: !risky || st.protecao < 1 || null, onchange: e => { S.protect = e.target.checked; } });
+      actions.append(h('h3', {}, `Ferreiro: +${it.level} → +${rf.target}`),
+        h('div', { class: 'refine-box' },
+          h('div', {}, h('span', { class: 'muted' }, 'Chance'), h('b', {}, pct(rf.chance))),
+          h('div', {}, h('span', { class: 'muted' }, 'Ouro'), h('b', {}, fmt(rf.cost.gold))),
+          h('div', {}, h('span', { class: 'muted' }, 'Minério'), h('b', {}, fmt(rf.cost.minerio)))),
+        risky ? h('p', { class: 'muted' }, `Se falhar, perde ${rf.loss} nível${rf.loss > 1 ? 'is' : ''}. A Pedra de Proteção evita a perda (você tem ${st.protecao}).`) : h('p', { class: 'muted' }, 'Até +10 nunca falha.'),
+        risky ? h('label', { class: 'row check' }, protectBox, 'Usar Pedra de Proteção') : null,
+        h('button', { class: 'btn red block', disabled: st.gold < rf.cost.gold || st.minerio < rf.cost.minerio, onclick: () => act(async () => {
+          const r = await api('POST', '/api/refine', { itemId: it.id, protect: risky && S.protect });
+          setState(r.state);
+          toast(r.success ? `Sucesso! Agora +${r.after}.` : r.protected ? 'Falhou, mas a Pedra de Proteção segurou o nível.' : `Falhou… voltou para +${r.after}.`);
+          render();
+        }) }, 'Refinar'));
+    } else actions.append(h('h3', {}, 'Refino máximo (+20)!'));
+    const loose = st.stickers.filter(s => s.count > 0);
+    actions.append(h('h3', { class: 'mt' }, 'Encaixar figurinha'),
+      h('p', { class: 'muted' }, it.sticker ? `Tem ${S.catalog.stickers[it.sticker].name}. Encaixar outra substitui (a antiga se perde).` : 'Cada equipamento aceita uma figurinha, que dá um bônus.'),
+      loose.length ? h('div', { class: 'sticker-pick' }, loose.map(s => {
+        const c = S.catalog.stickers[s.key];
+        return h('button', { class: 'plain sticker-opt', onclick: () => act(async () => {
+          const r = await api('POST', '/api/sticker/socket', { key: s.key, itemId: it.id });
+          setState(r.state); toast(`${c.name} encaixada!`); render();
+        }) }, svg(stickerSvg(c.el || 'sol', c.boss, true, 40)), h('small', {}, `${c.name} ×${s.count}`),
+          h('small', { class: 'muted' }, Object.entries(c.bonus).map(([k, v]) => statLine(k, v)).join(', ')));
+      })) : h('p', { class: 'muted' }, 'Nenhuma figurinha solta.'));
+  }
+  const heroBtns = h('div', { class: 'row wrap' }, st.heroes.map(hr => h('button', { class: `chip ${it.hero === hr.key ? 'on' : ''}`, onclick: () => act(async () => {
+    const r = await api('POST', '/api/equip', { itemId: it.id, hero: it.hero === hr.key ? null : hr.key });
+    setState(r.state); toast(it.hero === hr.key ? 'Retirado.' : `Equipado em ${hr.short}.`); render();
+  }) }, hr.short)));
+  const sellBtn = h('button', { class: `btn ${S.sellArmed === it.id ? 'red' : 'ghost'} block`, onclick: () => {
+    if (S.sellArmed !== it.id) { S.sellArmed = it.id; render(); return; }
+    act(async () => {
+      const r = await api('POST', '/api/item/sell', { ids: [it.id] });
+      setState(r.state); S.itemDetail = null; S.sellArmed = null; toast(`Vendido por ${fmt(r.gold)} ouro.`); render();
+    });
+  } }, S.sellArmed === it.id ? 'Toque de novo para confirmar a venda' : 'Vender');
+  main.append(back, card, actions, h('section', { class: 'card' }, h('h3', {}, 'Usar em'), heroBtns), sellBtn);
+}
+
+function viewAlbum(main) {
+  const st = S.state;
+  const al = st.album;
+  main.append(h('section', { class: 'card' },
+    h('div', { class: 'row spread' }, h('h2', {}, 'Álbum do Sertão'), h('span', { class: 'muted' }, `${al.pasted}/${al.total}`)),
+    bar((al.pasted / al.total) * 100, 'xp'),
+    h('p', { class: 'muted' }, `Cada figurinha colada: +1% de vida para todos os heróis. Página completa: +5% de ataque para todos. Bônus atual: ${Object.entries(al.bonus).filter(([, v]) => v).map(([k, v]) => statLine(k, v)).join(', ') || 'nenhum'}.`),
+    h('div', { class: 'album' }, st.stickers.map(s => {
+      const c = S.catalog.stickers[s.key];
+      return h('div', { class: `album-slot ${s.inAlbum ? 'pasted' : ''}` },
+        svg(stickerSvg(c.el || 'sol', c.boss, s.inAlbum || s.count > 0, 60)),
+        h('small', {}, s.inAlbum || s.count > 0 ? c.name : '???'),
+        s.count ? h('small', { class: 'muted' }, `${s.count} solta${s.count > 1 ? 's' : ''}`) : null,
+        !s.inAlbum && s.count > 0 ? h('button', { class: 'btn small', onclick: () => act(async () => {
+          const r = await api('POST', '/api/sticker/album', { key: s.key });
+          setState(r.state); toast(`${c.name} colada no álbum!`); render();
+        }) }, 'Colar') : null);
+    }))),
+    h('p', { class: 'muted' }, 'Figurinhas caem dos inimigos na campanha e enquanto a party farma. As dos chefes vêm na primeira vitória contra eles. Cópias extras podem ser encaixadas em equipamentos.'));
 }
 
 // ---------- Invocação ----------
@@ -402,7 +684,7 @@ function viewInvocar(main) {
       h('h3', {}, 'Chances (públicas)'),
       h('table', { class: 'rates' }, [5, 4, 3].map(r => h('tr', {}, h('td', {}, stars(r)), h('td', { class: 'center' }, `${(g.rates[r] * 100).toFixed(0)}%`),
         h('td', { class: 'muted' }, Object.values(S.catalog.heroes).filter(x => x.rarity === r).map(x => x.name).join(', '))))),
-      h('p', { class: 'muted' }, 'Cópias repetidas viram fragmentos para subir habilidades (em breve). Patacas também vêm de vencer estágios pela primeira vez.')));
+      h('p', { class: 'muted' }, 'Patuás, equipamentos e figurinhas nunca saem na invocação: vêm só de jogar.')));
 }
 
 boot();

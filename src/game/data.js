@@ -78,7 +78,7 @@ export const MAPS = [
   { id: 3, name: 'Feira da Meia-Noite', from: 21, to: 30 },
 ];
 
-const MOBS = {
+export const MOBS = {
   calango:   { name: 'Calango Brabo',     el: 'mata', hp: 520, atk: 55, def: 30, spd: 95 },
   carcara:   { name: 'Carcará',           el: 'sol',  hp: 440, atk: 70, def: 25, spd: 120 },
   cascavel:  { name: 'Cascavel',          el: 'fogo', hp: 480, atk: 65, def: 35, spd: 105 },
@@ -86,36 +86,49 @@ const MOBS = {
   bode:      { name: 'Bode Assombrado',   el: 'agua', hp: 650, atk: 58, def: 45, spd: 90 },
 };
 const BOSSES = {
-  10: { name: 'Cabra Cabriola', el: 'fogo', hp: 3200, atk: 95, def: 55, spd: 105, boss: true },
-  20: { name: 'Corpo-Seco',     el: 'mata', hp: 3800, atk: 105, def: 70, spd: 100, boss: true },
-  30: { name: 'Lobisomem',      el: 'lua',  hp: 4600, atk: 120, def: 80, spd: 118, boss: true },
+  10: { key: 'cabra_cabriola', name: 'Cabra Cabriola', el: 'fogo', hp: 3200, atk: 95, def: 55, spd: 105, boss: true },
+  20: { key: 'corpo_seco', name: 'Corpo-Seco',     el: 'mata', hp: 3800, atk: 105, def: 70, spd: 100, boss: true },
+  30: { key: 'lobisomem', name: 'Lobisomem',      el: 'lua',  hp: 4600, atk: 120, def: 80, spd: 118, boss: true },
 };
 export const MAX_STAGE = 30;
 
+export function stageScale(n) { return Math.pow(1 + 0.1 * (n - 1), 1.95); }
+
+// Masmorra: andar f equivale ao estágio 3f da campanha, com um guardião no fim.
+export function dungeonEnemies(d, floor) {
+  const s = stageScale(floor * 3);
+  const mobs = d.mobs.map(k => scaleMob({ ...MOBS[k], key: k, el: d.el }, s * 1.15));
+  const guardian = scaleMob({ key: null, name: d.guardian, el: d.el, hp: 1900, atk: 85, def: 50, spd: 104, boss: true }, s * 0.75);
+  return [mobs[0], guardian, mobs[1]];
+}
+
 export function stageInfo(n) {
   const map = MAPS.find(m => n >= m.from && n <= m.to);
-  const scale = Math.pow(1 + 0.1 * (n - 1), 1.8);
+  const scale = stageScale(n);
   let enemies;
   if (BOSSES[n]) {
     const b = BOSSES[n];
-    enemies = [scaleMob(b, scale * 0.55), scaleMob(MOBS.assombro, scale * 0.8), scaleMob(MOBS.carcara, scale * 0.8)];
+    enemies = [scaleMob(b, scale * 0.55), scaleMob({ ...MOBS.assombro, key: 'assombro' }, scale * 0.8), scaleMob({ ...MOBS.carcara, key: 'carcara' }, scale * 0.8)];
   } else {
-    const pool = Object.values(MOBS);
+    const pool = Object.keys(MOBS);
     const count = n < 4 ? 2 : n < 12 ? 3 : 4;
     enemies = [];
-    for (let i = 0; i < count; i++) enemies.push(scaleMob(pool[(n * 7 + i * 3) % pool.length], scale));
+    for (let i = 0; i < count; i++) {
+      const key = pool[(n * 7 + i * 3) % pool.length];
+      enemies.push(scaleMob({ ...MOBS[key], key }, scale));
+    }
   }
   return {
     n, map: map.name, boss: !!BOSSES[n],
     enemies,
     // ganhos por minuto quando a party farma aqui
-    rate: { gold: Math.round(12 * Math.pow(1.11, n - 1)), xp: Math.round(10 * Math.pow(1.12, n - 1)) },
+    rate: { gold: Math.round(12 * Math.pow(1.11, n - 1)), xp: Math.round(10 * Math.pow(1.12, n - 1)), minerio: +(0.15 + 0.02 * n).toFixed(2) },
     firstClear: { patacas: BOSSES[n] ? 300 : 30, gold: Math.round(150 * scale) },
   };
 }
 
 function scaleMob(m, s) {
-  return { name: m.name, el: m.el, boss: !!m.boss,
+  return { key: m.key, name: m.name, el: m.el, boss: !!m.boss,
     hp: Math.round(m.hp * s * 1.5), atk: Math.round(m.atk * Math.pow(s, 0.75) * 1.3), def: Math.round(m.def * Math.sqrt(s)), spd: m.spd };
 }
 

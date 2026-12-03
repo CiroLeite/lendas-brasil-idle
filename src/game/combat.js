@@ -17,9 +17,9 @@ const MAX_ACTIONS = 160;
 const GINGA_MAX = 100;
 
 export function buildParty(partyHeroes) {
-  // partyHeroes: [{hero_key, level}]
+  // partyHeroes: [{hero_key, level, stats?}] — stats já com patuás e equipamentos, se houver
   return partyHeroes.map((h, i) => {
-    const s = heroStats(h.hero_key, h.level);
+    const s = h.stats || { ...heroStats(h.hero_key, h.level), crit: 10, cdmg: 50 };
     const def = HEROES[h.hero_key];
     return unit(`h${i}`, 'ally', def.name, def.el, s, def.cls, h.hero_key);
   });
@@ -31,7 +31,7 @@ export function buildEnemies(enemies) {
 
 function unit(id, side, name, el, s, cls, key, boss = false) {
   return { id, side, name, el, cls, key, boss,
-    hp: s.hp, maxHp: s.hp, atk: s.atk, def: s.def, spd: s.spd,
+    hp: s.hp, maxHp: s.hp, atk: s.atk, def: s.def, spd: s.spd, crit: s.crit ?? 5, cdmg: s.cdmg ?? 50,
     gauge: 0, cd: 0, ginga: 0, buffs: [], actions: 0 };
 }
 
@@ -59,9 +59,9 @@ export function simulate(allies, enemies, seed) {
 
   function hit(att, tgt, mult, ev) {
     const em = elementMultiplier(att.el, tgt.el);
-    const crit = R() < 0.1;
+    const crit = R() < att.crit / 100;
     const variance = 0.9 + R() * 0.2;
-    let dmg = effAtk(att) * mult * (100 / (100 + effDef(tgt))) * em * variance * (crit ? 1.5 : 1) * 3;
+    let dmg = effAtk(att) * mult * (100 / (100 + effDef(tgt))) * em * variance * (crit ? 1 + att.cdmg / 100 : 1) * 3;
     dmg = Math.max(1, Math.round(dmg));
     tgt.hp = Math.max(0, tgt.hp - dmg);
     tgt.ginga = Math.min(GINGA_MAX, tgt.ginga + 8);

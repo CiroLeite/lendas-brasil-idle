@@ -59,5 +59,59 @@ export const ICONS = {
   base: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 L12 4 L21 11 V20 H3Z"/><path d="M10 20 V14 H14 V20"/></svg>',
   campanha: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5 L9 3 L15 5 L20 3 V19 L15 21 L9 19 L4 21Z"/><path d="M9 3 V19 M15 5 V21"/></svg>',
   herois: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20 Q9 12 15.5 20"/><circle cx="17" cy="9" r="2.5"/><path d="M15 14 Q19 13 22 18"/></svg>',
+  mochila: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8 H18 L19 21 H5Z"/><path d="M9 8 V6 Q12 2 15 6 V8"/><path d="M9 13 H15"/></svg>',
   invocar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 L14.5 9 L22 9 L16 13.5 L18.5 21 L12 16.5 L5.5 21 L8 13.5 L2 9 L9.5 9Z"/></svg>',
 };
+
+// ---------- Itens ----------
+export const RARITY_COLOR = { 1: '#8a7f72', 2: '#3f7a3a', 3: '#2e86de', 4: '#8e44ad', 5: '#e9a23b' };
+export const SET_COLOR = { mandacaru: '#3f7a3a', couro: '#8b5a2b', facao: '#7d8a96', gaviao: '#e9a23b', asabranca: '#dfe8ef', luacheia: '#8e7cc3' };
+
+const SET_MARK = {
+  mandacaru: `<rect x="30" y="34" width="4" height="14" rx="2" fill="${INK}"/><path d="M30 42 h-4 v-5 M34 39 h4 v-5" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  couro: `<path d="M26 36 h12 l-2 12 h-8z" fill="${INK}"/><path d="M28 40 h8" stroke="${PAPER}" stroke-width="1.2"/>`,
+  facao: `<path d="M24 46 L38 34 L41 36 L28 48z" fill="${INK}"/><rect x="21" y="45" width="6" height="3" transform="rotate(-40 24 46)" fill="${INK}"/>`,
+  gaviao: `<path d="M22 40 Q32 32 42 40 Q36 38 32 44 Q28 38 22 40z" fill="${INK}"/>`,
+  asabranca: `<path d="M21 42 Q27 33 32 40 Q37 33 43 42 Q37 39 32 45 Q27 39 21 42z" fill="${INK}"/>`,
+  luacheia: `<circle cx="32" cy="41" r="7" fill="${INK}"/><circle cx="35" cy="39" r="6" fill="${PAPER}"/>`,
+};
+
+// Patuá: bolsinha de amuleto amarrada num cordão, com o símbolo do conjunto.
+export function patuaSvg(set, rarity, slot, size = 56) {
+  const c = SET_COLOR[set] || '#999';
+  const r = RARITY_COLOR[rarity];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M32 4 Q20 12 24 24" stroke="${INK}" stroke-width="2" fill="none"/><path d="M32 4 Q44 12 40 24" stroke="${INK}" stroke-width="2" fill="none"/>
+    <path d="M18 26 Q32 20 46 26 L50 54 Q32 62 14 54 Z" fill="${c}" stroke="${r}" stroke-width="3.5"/>
+    <path d="M20 28 Q32 24 44 28" stroke="${INK}" stroke-width="2" fill="none" stroke-dasharray="3 2"/>
+    <ellipse cx="32" cy="42" rx="12" ry="10" fill="${PAPER}" stroke="${INK}" stroke-width="1.5"/>
+    ${SET_MARK[set] || ''}
+    ${slot ? `<circle cx="52" cy="14" r="9" fill="${INK}"/><text x="52" y="18" text-anchor="middle" font-size="12" font-weight="800" fill="${PAPER}" font-family="sans-serif">${Number(slot)}</text>` : ''}
+  </svg>`;
+}
+
+const EQUIP_GLYPH = {
+  arma: `<path d="M18 50 L46 14" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M40 14 l8 -2 l-2 8" stroke="${INK}" stroke-width="3" fill="none"/><path d="M22 44 l6 6" stroke="${PAPER}" stroke-width="1.5"/>`,
+  armadura: `<path d="M20 16 L28 12 Q32 18 36 12 L44 16 L48 28 L42 30 L42 52 L22 52 L22 30 L16 28Z" fill="${INK}"/><path d="M32 20 V50 M26 34 h12 M26 42 h12" stroke="${PAPER}" stroke-width="1.4"/>`,
+  acessorio: GLYPHS.vaqueiro,
+};
+
+export function equipSvg(slot, rarity, size = 56) {
+  const r = RARITY_COLOR[rarity];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="4" y="4" width="56" height="56" rx="10" fill="${PAPER}" stroke="${r}" stroke-width="4"/>
+    <rect x="9" y="9" width="46" height="46" rx="6" fill="none" stroke="${INK}" stroke-width="1" stroke-dasharray="2 3"/>
+    ${EQUIP_GLYPH[slot] || ''}
+  </svg>`;
+}
+
+// Figurinha: rosto da criatura numa moldura de álbum. Não colada = silhueta.
+export function stickerSvg(el, boss, owned, size = 64) {
+  const inner = enemySvg(owned ? el : 'none', boss, 48).replace(/<svg[^>]*>|<\/svg>/g, '');
+  return `<svg width="${size}" height="${Math.round(size * 1.25)}" viewBox="0 0 64 80" aria-hidden="true">
+    <rect x="2" y="2" width="60" height="76" rx="5" fill="${owned ? PAPER : '#d9ccb0'}" stroke="${INK}" stroke-width="2.5"/>
+    <rect x="7" y="7" width="50" height="50" rx="3" fill="${owned ? (EL[el] || '#999') : '#bfb196'}" opacity="${owned ? 0.25 : 0.6}"/>
+    <g transform="translate(8 8) scale(0.75)" opacity="${owned ? 1 : 0.35}">${inner}</g>
+    ${boss ? `<path d="M10 66 h44" stroke="#c8361f" stroke-width="5"/>` : `<path d="M10 66 h44" stroke="${INK}" stroke-width="2" stroke-dasharray="3 3"/>`}
+  </svg>`;
+}

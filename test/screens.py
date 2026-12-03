@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.click('button[type=submit]')
     pg.wait_for_selector('.topbar')
     pg.screenshot(path=f'{out}/2-base.png')
-    pg.click('nav.tabs >> text=Campanha')
+    pg.click('nav.tabs >> text=Lutar')
     pg.click('.stage.next', force=True)
     pg.wait_for_selector('.enemy-list')
     pg.screenshot(path=f'{out}/3-campanha.png')

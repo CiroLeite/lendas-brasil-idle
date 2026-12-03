@@ -29,6 +29,13 @@ createServer(async (req, res) => {
   for await (const c of req) chunks.push(c);
   const body = chunks.length ? Buffer.concat(chunks) : undefined;
   const request = new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body });
+  // atalho só do servidor de teste local: deixa a conta avançada para conferir as telas
+  if (req.url === '/__dev/boost') {
+    env.DB.raw.exec(`UPDATE players SET stage_max = 14, farm_stage = 14, gold = 500000, minerio = 300, protecao = 5;
+      UPDATE heroes SET level = 18;
+      INSERT INTO stickers (user_id, sticker_key, count) VALUES (1, 'cascavel', 2), (1, 'calango', 1), (1, 'cabra_cabriola', 1);`);
+    res.writeHead(200); res.end('ok'); return;
+  }
   const r = await worker.fetch(request, env);
   const headers = Object.fromEntries(r.headers);
   if (r.headers.getSetCookie) headers['set-cookie'] = r.headers.getSetCookie();

@@ -5,14 +5,21 @@ import {
 } from './auth.js';
 import {
   HEROES, CLASSES, ELEMENTS, MAPS, MAX_STAGE, RATES, PITY_5, NOVATO_LIMIT, NOVATO_COST, SUMMON_COST, SUMMON10_COST,
-  STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, stageInfo,
+  STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, stageInfo, dungeonEnemies,
 } from './game/data.js';
 import { simulate, buildParty, buildEnemies } from './game/combat.js';
-import { rollMany } from './game/gacha.js';
-import { pendingIdle, applyXp, publicHero, partyPower } from './game/player.js';
+import { rollMany, secureRandom } from './game/gacha.js';
+import { pendingIdle, applyXp, publicHero, heroFull, powerOf } from './game/player.js';
+import {
+  STATS, SETS, STICKERS, DUNGEONS, DUNGEON_FLOORS, DUNGEON_COST, ENERGY_MAX, ENERGY_REGEN_MS, INVENTORY_MAX,
+  EQUIP_SLOTS, MAX_REFINE, PATUA_MAX_LEVEL, RARITY_NAMES,
+  rollPatua, rollEquip, upgradePatua, patuaUpgradeCost, patuaMainValue, equipStats, equipName,
+  refineChance, refineCost, refineLoss, albumBonus, dungeonRarityWeights, rollRarity, currentEnergy,
+} from './game/gear.js';
 
 const MAX_BODY = 4096;
 const FIGHT_COOLDOWN_MS = 2500;
+const GUARD = '(SELECT version FROM players WHERE user_id = ?) = ?';
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -41,7 +48,7 @@ async function readBody(request) {
 // Bloqueia pedidos vindos de outros sites (CSRF), além do cookie SameSite=Strict.
 function checkOrigin(request) {
   const origin = request.headers.get('Origin');
-  if (!origin) return; // navegadores sempre mandam em POST; clientes sem Origin não têm cookie de outro site
+  if (!origin) return;
   if (origin !== new URL(request.url).origin) throw new HttpError(403, 'Origem não permitida.');
 }
 
@@ -57,8 +64,7 @@ export default {
     }
     try {
       if (request.method === 'POST') checkOrigin(request);
-      const route = `${request.method} ${url.pathname}`;
-      const handler = ROUTES[route];
+      const handler = ROUTES[`${request.method} ${url.pathname}`];
       if (!handler) throw new HttpError(404, 'Rota não encontrada.');
       return await handler(request, env, url);
     } catch (err) {
@@ -75,19 +81,83 @@ async function requireUser(request, env) {
   return user;
 }
 
+function parseItem(row) { return { ...row, subs: JSON.parse(row.subs) }; }
+
+// Carrega tudo do jogador. Na primeira vez, entrega o equipamento inicial.
 async function loadPlayer(db, userId) {
   const p = await db.prepare('SELECT * FROM players WHERE user_id = ?').bind(userId).first();
   if (!p) throw new HttpError(404, 'Jogador não encontrado.');
+  if (!p.starter_gear) {
+    const now = Date.now();
+    // kit inicial já vestido no Zé do Gibão (o tanque da party inicial)
+    const stmts = Object.keys(EQUIP_SLOTS).map(slot => db.prepare(
+      `INSERT INTO items (user_id, kind, slot, rarity, level, subs, hero_key, created_at) SELECT ?, 'equip', ?, 1, 0, '[]', ?, ? WHERE ${GUARD}`
+    ).bind(userId, slot, STARTER_HEROES[0], now, userId, p.version));
+    stmts.push(db.prepare(`UPDATE players SET starter_gear = 1, minerio = minerio + 10, energy = ?, energy_at = ?, version = version + 1
+      WHERE user_id = ? AND version = ?`).bind(ENERGY_MAX, now, userId, p.version));
+    await db.batch(stmts);
+    return loadPlayer(db, userId);
+  }
   p.party = JSON.parse(p.party);
-  const { results } = await db.prepare('SELECT * FROM heroes WHERE user_id = ? ORDER BY created_at').bind(userId).all();
-  return { p, heroes: results };
+  p.dungeon_max = JSON.parse(p.dungeon_max);
+  const [heroes, items, stickers] = await Promise.all([
+    db.prepare('SELECT * FROM heroes WHERE user_id = ? ORDER BY created_at').bind(userId).all(),
+    db.prepare('SELECT * FROM items WHERE user_id = ? ORDER BY id').bind(userId).all(),
+    db.prepare('SELECT * FROM stickers WHERE user_id = ?').bind(userId).all(),
+  ]);
+  return { p, heroes: heroes.results, items: items.results.map(parseItem), stickers: stickers.results };
+}
+
+function insertItem(db, userId, version, it, now) {
+  return db.prepare(
+    `INSERT INTO items (user_id, kind, slot, set_key, rarity, level, main, subs, created_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${GUARD}`
+  ).bind(userId, it.kind, String(it.slot), it.set_key, it.rarity, it.level, it.main, JSON.stringify(it.subs), now, userId, version);
+}
+
+function addSticker(db, userId, version, key, n) {
+  return db.prepare(
+    `INSERT INTO stickers (user_id, sticker_key, count) SELECT ?, ?, ? WHERE ${GUARD}
+     ON CONFLICT(user_id, sticker_key) DO UPDATE SET count = count + excluded.count`
+  ).bind(userId, key, n, userId, version);
+}
+
+// Junta drops: itens novos (com limite da mochila), figurinhas e materiais.
+function dropCollector(db, ctx, now) {
+  const { p, items } = ctx;
+  const stmts = [];
+  const drops = [];
+  let bag = items.length;
+  return {
+    stmts, drops,
+    item(it) {
+      if (bag >= INVENTORY_MAX) {
+        const gold = 50 * it.rarity;
+        p.gold += gold;
+        drops.push({ type: 'gold', v: gold, note: 'Mochila cheia: item vendido' });
+        return;
+      }
+      bag++;
+      stmts.push(insertItem(db, p.user_id, p.version, it, now));
+      drops.push({ type: 'item', item: publicItem({ ...it, id: null, hero_key: null, sticker: null }) });
+    },
+    sticker(key) {
+      stmts.push(addSticker(db, p.user_id, p.version, key, 1));
+      drops.push({ type: 'sticker', key, name: STICKERS[key].name });
+    },
+    minerio(n) { if (n > 0) { p.minerio += n; drops.push({ type: 'minerio', v: n }); } },
+    protecao(n) { if (n > 0) { p.protecao += n; drops.push({ type: 'protecao', v: n }); } },
+    gold(n) { if (n > 0) { p.gold += n; drops.push({ type: 'gold', v: n }); } },
+  };
 }
 
 // Aplica a coleta do idle dentro de uma lista de comandos (batch atômico).
-function idleStatements(db, p, heroes, now) {
+function idleStatements(db, ctx, now) {
+  const { p, heroes } = ctx;
   const idle = pendingIdle(p, now);
   const stmts = [];
   const levelUps = [];
+  const stickers = [];
   if (idle.minutes > 0) {
     for (const key of p.party) {
       const h = heroes.find(x => x.hero_key === key);
@@ -95,44 +165,105 @@ function idleStatements(db, p, heroes, now) {
       const r = applyXp(h, idle.xp);
       if (r.gained) levelUps.push({ key, level: r.level });
       h.level = r.level; h.xp = r.xp;
-      stmts.push(db.prepare(
-        'UPDATE heroes SET level = ?, xp = ? WHERE user_id = ? AND hero_key = ? AND (SELECT version FROM players WHERE user_id = ?) = ?'
-      ).bind(r.level, r.xp, p.user_id, key, p.user_id, p.version));
+      stmts.push(db.prepare(`UPDATE heroes SET level = ?, xp = ? WHERE user_id = ? AND hero_key = ? AND ${GUARD}`)
+        .bind(r.level, r.xp, p.user_id, key, p.user_id, p.version));
     }
     p.gold += idle.gold;
+    p.minerio += idle.minerio;
+    // figurinhas comuns do estágio onde a party farma: em média uma a cada 90 minutos
+    const n = Math.floor(idle.minutes / 90 + secureRandom());
+    const pool = stageInfo(Math.min(p.farm_stage, p.stage_max)).enemies.filter(e => e.key && !e.boss).map(e => e.key);
+    const count = {};
+    for (let i = 0; i < n && pool.length; i++) {
+      const k = pool[Math.floor(secureRandom() * pool.length)];
+      count[k] = (count[k] || 0) + 1;
+    }
+    for (const [k, c] of Object.entries(count)) {
+      stmts.push(addSticker(db, p.user_id, p.version, k, c));
+      stickers.push({ key: k, name: STICKERS[k].name, n: c });
+    }
   }
   p.last_claim = idle.newLastClaim;
-  return { idle, stmts, levelUps };
+  return { idle, stmts, levelUps, stickers };
 }
 
 // Salva o jogador só se ninguém mexeu nele no meio do caminho (trava otimista).
 async function commit(db, p, stmts) {
   const upd = db.prepare(
     `UPDATE players SET gold = ?, patacas = ?, stage_max = ?, farm_stage = ?, last_claim = ?, last_fight = ?, party = ?,
-     pity5 = ?, novato_pulls = ?, novato_got5 = ?, total_pulls = ?, version = version + 1
+     pity5 = ?, novato_pulls = ?, novato_got5 = ?, total_pulls = ?, minerio = ?, protecao = ?, energy = ?, energy_at = ?,
+     dungeon_max = ?, version = version + 1
      WHERE user_id = ? AND version = ?`
   ).bind(p.gold, p.patacas, p.stage_max, p.farm_stage, p.last_claim, p.last_fight, JSON.stringify(p.party),
-    p.pity5, p.novato_pulls, p.novato_got5, p.total_pulls, p.user_id, p.version);
+    p.pity5, p.novato_pulls, p.novato_got5, p.total_pulls, p.minerio, p.protecao, p.energy, p.energy_at,
+    JSON.stringify(p.dungeon_max), p.user_id, p.version);
   const res = await db.batch([...stmts, upd]);
   if (!res[res.length - 1].meta.changes) throw new HttpError(409, 'Outra ação estava em andamento. Tente de novo.');
   p.version++;
 }
 
-function stateView(p, heroes, user, now) {
+function publicItem(it) {
+  const base = { id: it.id, kind: it.kind, slot: it.slot, rarity: it.rarity, level: it.level, hero: it.hero_key, sticker: it.sticker };
+  if (it.kind === 'patua') {
+    return { ...base, set: it.set_key, setName: SETS[it.set_key].name, rarityName: RARITY_NAMES[it.rarity],
+      main: { s: it.main, v: patuaMainValue(it.main, it.rarity, it.level) }, subs: it.subs,
+      upgradeCost: it.level < PATUA_MAX_LEVEL ? patuaUpgradeCost(it) : null };
+  }
+  const target = it.level + 1;
+  return { ...base, name: equipName(it.slot, it.rarity), stats: equipStats(it),
+    refine: it.level < MAX_REFINE ? { target, chance: refineChance(target), cost: refineCost(target), loss: target > 10 ? refineLoss(target) : 0 } : null };
+}
+
+function stateView(ctx, user, now) {
+  const { p, heroes, items, stickers } = ctx;
   const idle = pendingIdle(p, now);
+  const album = albumBonus(stickers);
   const partyHeroes = p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean);
+  const en = currentEnergy(p, now);
   return {
     user: { name: user.username },
     now,
-    gold: p.gold, patacas: p.patacas,
+    gold: p.gold, patacas: p.patacas, minerio: p.minerio, protecao: p.protecao,
+    energy: en.energy, energyMax: ENERGY_MAX, energyNextMs: en.energy >= ENERGY_MAX ? 0 : ENERGY_REGEN_MS - (now - en.energy_at),
     stageMax: p.stage_max, farmStage: p.farm_stage, maxStage: MAX_STAGE,
-    party: p.party, power: partyPower(partyHeroes),
-    heroes: heroes.map(publicHero),
-    idle: { minutes: idle.minutes, gold: idle.gold, xp: idle.xp, elapsed: idle.elapsed, capMs: OFFLINE_CAP_MS,
-      rate: p.stage_max ? stageInfo(Math.min(p.farm_stage, p.stage_max)).rate : { gold: 0, xp: 0 } },
+    dungeonMax: p.dungeon_max,
+    party: p.party, power: partyHeroes.reduce((s, h) => s + powerOf(heroFull(h, items, album.bonus)), 0),
+    heroes: heroes.map(h => publicHero(h, items, album.bonus)),
+    items: items.map(publicItem),
+    bagMax: INVENTORY_MAX,
+    stickers: Object.keys(STICKERS).map(k => {
+      const row = stickers.find(s => s.sticker_key === k);
+      return { key: k, count: row ? row.count : 0, inAlbum: !!(row && row.in_album) };
+    }),
+    album: { pasted: album.pasted, total: album.total, complete: album.complete, bonus: album.bonus },
+    idle: { minutes: idle.minutes, gold: idle.gold, xp: idle.xp, minerio: idle.minerio, elapsed: idle.elapsed, capMs: OFFLINE_CAP_MS,
+      rate: p.stage_max ? stageInfo(Math.min(p.farm_stage, p.stage_max)).rate : { gold: 0, xp: 0, minerio: 0 } },
     gacha: { pity5: p.pity5, pityMax: PITY_5, novatoPulls: p.novato_pulls, novatoLimit: NOVATO_LIMIT,
       novatoOpen: !p.novato_got5 && p.novato_pulls < NOVATO_LIMIT },
   };
+}
+
+function partyForBattle(ctx) {
+  const { p, heroes, items, stickers } = ctx;
+  const album = albumBonus(stickers).bonus;
+  return p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean)
+    .map(h => ({ hero_key: h.hero_key, level: h.level, stats: heroFull(h, items, album) }));
+}
+
+function findItem(ctx, id) {
+  if (!Number.isInteger(id)) throw new HttpError(400, 'Item inválido.');
+  const it = ctx.items.find(i => i.id === id);
+  if (!it) throw new HttpError(404, 'Item não encontrado.');
+  return it;
+}
+
+function itemUpdate(db, p, it) {
+  return db.prepare(`UPDATE items SET level = ?, subs = ?, sticker = ?, hero_key = ? WHERE id = ? AND user_id = ? AND ${GUARD}`)
+    .bind(it.level, JSON.stringify(it.subs), it.sticker, it.hero_key, it.id, p.user_id, p.user_id, p.version);
+}
+
+function fightCooldown(p, now) {
+  if (now - p.last_fight < FIGHT_COOLDOWN_MS) throw new HttpError(429, 'Respira! Espere uns segundos entre lutas.');
 }
 
 const ROUTES = {
@@ -153,8 +284,8 @@ const ROUTES = {
       .bind(username, hash, salt, now).run();
     const uid = ins.meta.last_row_id;
     await db.batch([
-      db.prepare('INSERT INTO players (user_id, patacas, last_claim, party) VALUES (?, ?, ?, ?)')
-        .bind(uid, STARTING_PATACAS, now, JSON.stringify(STARTER_HEROES)),
+      db.prepare('INSERT INTO players (user_id, patacas, last_claim, party, energy_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(uid, STARTING_PATACAS, now, JSON.stringify(STARTER_HEROES), now),
       ...STARTER_HEROES.map((k, i) => db.prepare('INSERT INTO heroes (user_id, hero_key, created_at) VALUES (?, ?, ?)').bind(uid, k, now + i)),
     ]);
     const token = await createSession(db, uid);
@@ -170,7 +301,6 @@ const ROUTES = {
     const okUser = await rateLimit(db, `login-user:${username.toLowerCase()}`, 10, 900000);
     if (!okIp || !okUser) throw new HttpError(429, 'Muitas tentativas. Espere 15 minutos.');
     const u = await db.prepare('SELECT id, pass_hash, pass_salt FROM users WHERE username = ?').bind(username).first();
-    // calcula o hash mesmo sem usuário, para não revelar quais nomes existem pelo tempo de resposta
     const hash = await hashPassword(password, u ? u.pass_salt : '00'.repeat(16));
     if (!u || !safeEqual(hash, u.pass_hash)) throw new HttpError(401, 'Nome ou senha incorretos.');
     const token = await createSession(db, u.id);
@@ -191,13 +321,19 @@ const ROUTES = {
       heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio }])),
       maps: MAPS,
       gacha: { rates: RATES, pity: PITY_5, cost: SUMMON_COST, cost10: SUMMON10_COST, novatoCost: NOVATO_COST, novatoLimit: NOVATO_LIMIT },
+      stats: STATS,
+      sets: SETS,
+      equipSlots: Object.fromEntries(Object.entries(EQUIP_SLOTS).map(([k, v]) => [k, v.name])),
+      stickers: Object.fromEntries(Object.entries(STICKERS).map(([k, s]) => [k, { name: s.name, bonus: s.bonus, boss: !!s.boss, el: s.el }])),
+      dungeons: Object.fromEntries(Object.entries(DUNGEONS).map(([k, d]) => [k, { name: d.name, sets: d.sets, el: d.el, unlock: d.unlock,
+        floors: DUNGEON_FLOORS, cost: DUNGEON_COST, drops: Array.from({ length: DUNGEON_FLOORS }, (_, i) => dungeonRarityWeights(i + 1).map(w => Math.round(w))) }])),
     });
   },
 
   async 'GET /api/state'(request, env) {
     const user = await requireUser(request, env);
-    const { p, heroes } = await loadPlayer(env.DB, user.id);
-    return json(stateView(p, heroes, user, Date.now()));
+    const ctx = await loadPlayer(env.DB, user.id);
+    return json(stateView(ctx, user, Date.now()));
   },
 
   async 'GET /api/stage'(request, env, url) {
@@ -211,12 +347,13 @@ const ROUTES = {
   async 'POST /api/claim'(request, env) {
     const user = await requireUser(request, env);
     const db = env.DB;
-    const { p, heroes } = await loadPlayer(db, user.id);
+    const ctx = await loadPlayer(db, user.id);
     const now = Date.now();
-    const { idle, stmts, levelUps } = idleStatements(db, p, heroes, now);
+    const { idle, stmts, levelUps, stickers } = idleStatements(db, ctx, now);
     if (idle.minutes < 1) throw new HttpError(400, 'Ainda não há nada para coletar.');
-    await commit(db, p, stmts);
-    return json({ claimed: { gold: idle.gold, xp: idle.xp, minutes: idle.minutes }, levelUps, state: stateView(p, heroes, user, now) });
+    await commit(db, ctx.p, stmts);
+    const fresh = await loadPlayer(db, user.id);
+    return json({ claimed: { gold: idle.gold, xp: idle.xp, minerio: idle.minerio, minutes: idle.minutes, stickers }, levelUps, state: stateView(fresh, user, now) });
   },
 
   async 'POST /api/party'(request, env) {
@@ -225,63 +362,238 @@ const ROUTES = {
     const { party } = await readBody(request);
     if (!Array.isArray(party) || party.length < 1 || party.length > 4 || new Set(party).size !== party.length)
       throw new HttpError(400, 'A party precisa de 1 a 4 heróis diferentes.');
-    const { p, heroes } = await loadPlayer(db, user.id);
-    if (!party.every(k => typeof k === 'string' && heroes.some(h => h.hero_key === k)))
+    const ctx = await loadPlayer(db, user.id);
+    if (!party.every(k => typeof k === 'string' && ctx.heroes.some(h => h.hero_key === k)))
       throw new HttpError(400, 'Você não tem esse herói.');
     const now = Date.now();
-    const { stmts } = idleStatements(db, p, heroes, now); // XP do tempo passado vai para a party antiga
-    p.party = party;
-    await commit(db, p, stmts);
-    return json({ state: stateView(p, heroes, user, now) });
+    const { stmts } = idleStatements(db, ctx, now); // XP do tempo passado vai para a party antiga
+    ctx.p.party = party;
+    await commit(db, ctx.p, stmts);
+    return json({ state: stateView(await loadPlayer(db, user.id), user, now) });
   },
 
   async 'POST /api/farm'(request, env) {
     const user = await requireUser(request, env);
     const db = env.DB;
     const { stage } = await readBody(request);
-    const { p, heroes } = await loadPlayer(db, user.id);
-    if (!Number.isInteger(stage) || stage < 1 || stage > p.stage_max) throw new HttpError(400, 'Só dá para farmar em estágio já vencido.');
+    const ctx = await loadPlayer(db, user.id);
+    if (!Number.isInteger(stage) || stage < 1 || stage > ctx.p.stage_max) throw new HttpError(400, 'Só dá para farmar em estágio já vencido.');
     const now = Date.now();
-    const { stmts } = idleStatements(db, p, heroes, now);
-    p.farm_stage = stage;
-    await commit(db, p, stmts);
-    return json({ state: stateView(p, heroes, user, now) });
+    const { stmts } = idleStatements(db, ctx, now);
+    ctx.p.farm_stage = stage;
+    await commit(db, ctx.p, stmts);
+    return json({ state: stateView(await loadPlayer(db, user.id), user, now) });
   },
 
   async 'POST /api/fight'(request, env) {
     const user = await requireUser(request, env);
     const db = env.DB;
     const { stage } = await readBody(request);
-    const { p, heroes } = await loadPlayer(db, user.id);
+    const ctx = await loadPlayer(db, user.id);
+    const { p } = ctx;
     if (!Number.isInteger(stage) || stage < 1 || stage > Math.min(p.stage_max + 1, MAX_STAGE))
       throw new HttpError(400, 'Estágio ainda bloqueado.');
     const now = Date.now();
-    if (now - p.last_fight < FIGHT_COOLDOWN_MS) throw new HttpError(429, 'Respira! Espere uns segundos entre lutas.');
-    const partyHeroes = p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean);
-    if (!partyHeroes.length) throw new HttpError(400, 'Monte uma party primeiro.');
+    fightCooldown(p, now);
+    const party = partyForBattle(ctx);
+    if (!party.length) throw new HttpError(400, 'Monte uma party primeiro.');
 
     const st = stageInfo(stage);
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    const battle = simulate(buildParty(partyHeroes), buildEnemies(st.enemies), seed);
+    const battle = simulate(buildParty(party), buildEnemies(st.enemies), seed);
 
-    const { stmts } = idleStatements(db, p, heroes, now);
+    const { stmts } = idleStatements(db, ctx, now);
     p.last_fight = now;
     const rewards = { gold: 0, patacas: 0, firstClear: false };
+    const drop = dropCollector(db, ctx, now);
     if (battle.win) {
-      if (stage > p.stage_max) {
+      const first = stage > p.stage_max;
+      if (first) {
         rewards.firstClear = true;
         rewards.gold = st.firstClear.gold;
         rewards.patacas = st.firstClear.patacas;
         p.stage_max = stage;
-        p.farm_stage = stage; // a party passa a farmar no estágio novo
+        p.farm_stage = stage;
+        if (stage % 3 === 0) drop.item(rollEquip(stage < 10 ? 1 + (secureRandom() < 0.4 ? 1 : 0) : stage < 20 ? 2 + (secureRandom() < 0.4 ? 1 : 0) : 3 + (secureRandom() < 0.3 ? 1 : 0)));
+        if (st.boss) { drop.protecao(1); drop.minerio(10); }
       } else {
         rewards.gold = Math.round(st.firstClear.gold * 0.1);
+        if (secureRandom() < 0.04) drop.item(rollEquip(Math.min(4, 1 + Math.floor(stage / 10) + (secureRandom() < 0.3 ? 1 : 0))));
       }
       p.gold += rewards.gold;
       p.patacas += rewards.patacas;
+      drop.minerio(1 + Math.floor(stage / 5));
+      for (const e of st.enemies) {
+        if (!e.key) continue;
+        const chance = e.boss ? (first ? 1 : 0.04) : 0.06;
+        if (secureRandom() < chance) drop.sticker(e.key);
+      }
     }
-    await commit(db, p, stmts);
-    return json({ win: battle.win, units: battle.units, log: battle.log, rewards, state: stateView(p, heroes, user, now) });
+    await commit(db, p, [...stmts, ...drop.stmts]);
+    return json({ win: battle.win, units: battle.units, log: battle.log, rewards, drops: drop.drops,
+      state: stateView(await loadPlayer(db, user.id), user, now) });
+  },
+
+  async 'POST /api/dungeon'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { id, floor, runs = 1 } = await readBody(request);
+    const d = DUNGEONS[id];
+    if (!d) throw new HttpError(400, 'Masmorra inválida.');
+    if (!Number.isInteger(runs) || runs < 1 || runs > 10) throw new HttpError(400, 'Repetições: de 1 a 10.');
+    const ctx = await loadPlayer(db, user.id);
+    const { p } = ctx;
+    if (p.stage_max < d.unlock) throw new HttpError(400, `Vença o estágio ${d.unlock} da campanha para abrir.`);
+    const best = p.dungeon_max[id] || 0;
+    if (!Number.isInteger(floor) || floor < 1 || floor > Math.min(best + 1, DUNGEON_FLOORS)) throw new HttpError(400, 'Andar bloqueado.');
+    const now = Date.now();
+    fightCooldown(p, now);
+    const en = currentEnergy(p, now);
+    p.energy = en.energy; p.energy_at = en.energy_at;
+    if (p.energy < DUNGEON_COST) throw new HttpError(400, 'Fôlego insuficiente. Ele volta com o tempo (1 a cada 5 min).');
+    const party = partyForBattle(ctx);
+    if (!party.length) throw new HttpError(400, 'Monte uma party primeiro.');
+
+    const { stmts } = idleStatements(db, ctx, now);
+    const drop = dropCollector(db, ctx, now);
+    const results = [];
+    let last;
+    for (let i = 0; i < runs && p.energy >= DUNGEON_COST; i++) {
+      if (p.energy >= ENERGY_MAX) p.energy_at = now; // regeneração recomeça quando sai do máximo
+      p.energy -= DUNGEON_COST;
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      last = simulate(buildParty(party), buildEnemies(dungeonEnemies(d, floor)), seed);
+      results.push(last.win);
+      if (!last.win) break;
+      const setKey = d.sets[Math.floor(secureRandom() * d.sets.length)];
+      drop.item(rollPatua(setKey, rollRarity(dungeonRarityWeights(floor))));
+      drop.minerio(2 + floor);
+      drop.gold(60 * floor);
+      if (secureRandom() < 0.03 + 0.005 * floor) drop.protecao(1);
+      if (floor > (p.dungeon_max[id] || 0)) p.dungeon_max[id] = floor;
+    }
+    p.last_fight = now;
+    await commit(db, p, [...stmts, ...drop.stmts]);
+    return json({ win: last.win, results, units: last.units, log: last.log, drops: drop.drops,
+      state: stateView(await loadPlayer(db, user.id), user, now) });
+  },
+
+  async 'POST /api/equip'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { itemId, hero } = await readBody(request);
+    const ctx = await loadPlayer(db, user.id);
+    const it = findItem(ctx, itemId);
+    const stmts = [];
+    if (hero === null) {
+      it.hero_key = null;
+    } else {
+      if (typeof hero !== 'string' || !ctx.heroes.some(h => h.hero_key === hero)) throw new HttpError(400, 'Herói inválido.');
+      // tira o que estiver no mesmo encaixe desse herói
+      for (const other of ctx.items) {
+        if (other.id !== it.id && other.hero_key === hero && other.kind === it.kind && other.slot === it.slot) {
+          other.hero_key = null;
+          stmts.push(itemUpdate(db, ctx.p, other));
+        }
+      }
+      it.hero_key = hero;
+    }
+    stmts.push(itemUpdate(db, ctx.p, it));
+    await commit(db, ctx.p, stmts);
+    return json({ state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
+  },
+
+  async 'POST /api/patua/upgrade'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { itemId } = await readBody(request);
+    const ctx = await loadPlayer(db, user.id);
+    const it = findItem(ctx, itemId);
+    if (it.kind !== 'patua') throw new HttpError(400, 'Só patuás sobem de nível aqui.');
+    if (it.level >= PATUA_MAX_LEVEL) throw new HttpError(400, 'Patuá já está no máximo.');
+    const cost = patuaUpgradeCost(it);
+    if (ctx.p.gold < cost) throw new HttpError(400, 'Ouro insuficiente.');
+    ctx.p.gold -= cost;
+    const { item, changed } = upgradePatua(it);
+    await commit(db, ctx.p, [itemUpdate(db, ctx.p, item)]);
+    return json({ changed, level: item.level, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
+  },
+
+  async 'POST /api/refine'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { itemId, protect } = await readBody(request);
+    const ctx = await loadPlayer(db, user.id);
+    const { p } = ctx;
+    const it = findItem(ctx, itemId);
+    if (it.kind !== 'equip') throw new HttpError(400, 'Só equipamentos vão para o ferreiro.');
+    if (it.level >= MAX_REFINE) throw new HttpError(400, 'Já está no +20.');
+    const target = it.level + 1;
+    const cost = refineCost(target);
+    if (p.gold < cost.gold || p.minerio < cost.minerio) throw new HttpError(400, 'Ouro ou minério insuficiente.');
+    const useProtect = !!protect && target > 10;
+    if (useProtect && p.protecao < 1) throw new HttpError(400, 'Você não tem Pedra de Proteção.');
+    p.gold -= cost.gold;
+    p.minerio -= cost.minerio;
+    if (useProtect) p.protecao -= 1;
+    const success = secureRandom() < refineChance(target);
+    const before = it.level;
+    if (success) it.level = target;
+    else if (!useProtect) it.level = Math.max(0, it.level - refineLoss(target));
+    const log = db.prepare(`INSERT INTO refine_log (user_id, item_id, target, success, protect, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${GUARD}`)
+      .bind(p.user_id, it.id, target, success ? 1 : 0, useProtect ? 1 : 0, Date.now(), p.user_id, p.version);
+    await commit(db, p, [itemUpdate(db, p, it), log]);
+    return json({ success, before, after: it.level, protected: useProtect, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
+  },
+
+  async 'POST /api/sticker/album'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { key } = await readBody(request);
+    if (!STICKERS[key]) throw new HttpError(400, 'Figurinha inválida.');
+    const ctx = await loadPlayer(db, user.id);
+    const row = ctx.stickers.find(s => s.sticker_key === key);
+    if (!row || row.count < 1) throw new HttpError(400, 'Você não tem essa figurinha.');
+    if (row.in_album) throw new HttpError(400, 'Já está colada no álbum.');
+    await commit(db, ctx.p, [db.prepare(`UPDATE stickers SET count = count - 1, in_album = 1 WHERE user_id = ? AND sticker_key = ? AND count > 0 AND ${GUARD}`)
+      .bind(user.id, key, user.id, ctx.p.version)]);
+    return json({ state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
+  },
+
+  async 'POST /api/sticker/socket'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { key, itemId } = await readBody(request);
+    if (!STICKERS[key]) throw new HttpError(400, 'Figurinha inválida.');
+    const ctx = await loadPlayer(db, user.id);
+    const it = findItem(ctx, itemId);
+    if (it.kind !== 'equip') throw new HttpError(400, 'Figurinhas só encaixam em equipamentos.');
+    const row = ctx.stickers.find(s => s.sticker_key === key);
+    if (!row || row.count < 1) throw new HttpError(400, 'Você não tem cópia solta dessa figurinha.');
+    it.sticker = key; // a antiga, se houver, se perde
+    await commit(db, ctx.p, [
+      db.prepare(`UPDATE stickers SET count = count - 1 WHERE user_id = ? AND sticker_key = ? AND count > 0 AND ${GUARD}`).bind(user.id, key, user.id, ctx.p.version),
+      itemUpdate(db, ctx.p, it),
+    ]);
+    return json({ state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
+  },
+
+  async 'POST /api/item/sell'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { ids } = await readBody(request);
+    if (!Array.isArray(ids) || !ids.length || ids.length > 50 || new Set(ids).size !== ids.length) throw new HttpError(400, 'Escolha de 1 a 50 itens.');
+    const ctx = await loadPlayer(db, user.id);
+    let gold = 0;
+    const stmts = [];
+    for (const id of ids) {
+      const it = findItem(ctx, id);
+      gold += it.kind === 'patua' ? Math.round(30 * it.rarity * (1 + it.level / 4)) : Math.round(40 * it.rarity * (1 + it.level / 5));
+      stmts.push(db.prepare(`DELETE FROM items WHERE id = ? AND user_id = ? AND ${GUARD}`).bind(id, user.id, user.id, ctx.p.version));
+    }
+    ctx.p.gold += gold;
+    await commit(db, ctx.p, stmts);
+    return json({ gold, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
   },
 
   async 'POST /api/summon'(request, env) {
@@ -289,7 +601,8 @@ const ROUTES = {
     const db = env.DB;
     const { banner, count } = await readBody(request);
     if (!['padrao', 'novato'].includes(banner) || ![1, 10].includes(count)) throw new HttpError(400, 'Invocação inválida.');
-    const { p, heroes } = await loadPlayer(db, user.id);
+    const ctx = await loadPlayer(db, user.id);
+    const { p, heroes } = ctx;
     let cost;
     if (banner === 'novato') {
       if (p.novato_got5 || p.novato_pulls + count > NOVATO_LIMIT) throw new HttpError(400, 'Banner de novato encerrado ou sem invocações suficientes.');
@@ -302,7 +615,6 @@ const ROUTES = {
     const results = rollMany(p, banner, count);
     p.patacas -= cost;
     p.total_pulls += count;
-    const guard = '(SELECT version FROM players WHERE user_id = ?) = ?';
     const stmts = [];
     for (const r of results) {
       const owned = heroes.find(h => h.hero_key === r.hero_key);
@@ -310,15 +622,14 @@ const ROUTES = {
       if (owned) owned.dupes++;
       else heroes.push({ user_id: user.id, hero_key: r.hero_key, level: 1, xp: 0, dupes: 0, created_at: now });
       stmts.push(db.prepare(
-        `INSERT INTO heroes (user_id, hero_key, created_at) SELECT ?, ?, ? WHERE ${guard}
+        `INSERT INTO heroes (user_id, hero_key, created_at) SELECT ?, ?, ? WHERE ${GUARD}
          ON CONFLICT(user_id, hero_key) DO UPDATE SET dupes = dupes + 1`
       ).bind(user.id, r.hero_key, now, user.id, p.version));
       stmts.push(db.prepare(
-        `INSERT INTO summon_log (user_id, banner, hero_key, rarity, pity_at, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${guard}`
+        `INSERT INTO summon_log (user_id, banner, hero_key, rarity, pity_at, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${GUARD}`
       ).bind(user.id, banner, r.hero_key, r.rarity, r.pity_at, now, user.id, p.version));
     }
     await commit(db, p, stmts);
-    return json({ results, state: stateView(p, heroes, user, now) });
+    return json({ results, state: stateView(await loadPlayer(db, user.id), user, now) });
   },
 };
-
