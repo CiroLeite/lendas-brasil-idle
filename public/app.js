@@ -406,12 +406,12 @@ function playBattle(r, title, summary) {
     const caption = h('div', { class: 'caption' }, title);
     const allies = r.units.filter(u => u.side === 'ally').map(mk);
     const enemies = r.units.filter(u => u.side === 'enemy').map(mk);
-    const speedBtns = [1, 2, 3].map(v => h('button', { class: `btn small speed ${S.speed === v ? 'on' : 'ghost'}`, 'aria-pressed': String(S.speed === v),
-      onclick: () => { saveSpeed(v); speedBtns.forEach((b, i) => { const on = i + 1 === v; b.className = `btn small speed ${on ? 'on' : 'ghost'}`; b.setAttribute('aria-pressed', String(on)); }); } }, `${v}×`));
-    const skipBtn = h('button', { class: 'btn small red', onclick: () => { skip = true; } }, 'Pular');
+    const speedLabel = () => `Velocidade ${S.speed}×`;
+    const speedBtn = h('button', { class: 'btn ghost small', onclick: () => { saveSpeed(S.speed === 3 ? 1 : S.speed + 1); speedBtn.textContent = speedLabel(); } }, speedLabel());
+    const skipBtn = h('button', { class: 'btn small', onclick: () => { skip = true; } }, 'Pular');
     const root = h('div', { class: 'battle' },
       h('div', { class: 'arena' }, h('div', { class: 'side' }, enemies), caption, h('div', { class: 'side' }, allies)),
-      h('div', { class: 'controls' }, h('div', { class: 'speed-group' }, speedBtns), skipBtn));
+      h('div', { class: 'controls' }, speedBtn, skipBtn));
     document.body.append(root);
 
     const setHp = (id, hp) => { const nd = nodes[id]; nd.hp.firstChild.style.width = `${(hp / nd.max) * 100}%`; if (hp <= 0) nd.el.classList.add('dead'); };
