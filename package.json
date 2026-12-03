@@ -5,7 +5,7 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
-    "test": "node --test --no-warnings test/*.test.js",
+    "test": "node --import ./test/register-txt.mjs --test --no-warnings test/*.test.js",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

@@ -293,3 +293,5 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .admin-table { display: grid; gap: 6px; }
 .admin-row { text-align: left; display: flex; flex-direction: column; border-bottom: 1px dashed var(--ink-2); padding: 6px 0; }
 .log { margin: 4px 0; font-size: 12px; }
+.free-badge { margin-left: 6px; background: var(--ochre); color: var(--ink); font-weight: 800; padding: 0 6px; border-radius: 4px; font-size: 10px; text-transform: uppercase; }
+.free-card.on { background: #fff4dc; border-color: var(--red); }

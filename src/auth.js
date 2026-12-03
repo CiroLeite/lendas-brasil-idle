@@ -62,10 +62,11 @@ export async function getSessionUser(db, request) {
   const token = readCookie(request, 'sid');
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const row = await db.prepare(
-    'SELECT u.id, u.username, u.is_admin, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
+    'SELECT u.id, u.username, u.is_admin, u.free_mode, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
   ).bind(await sha256Hex(token)).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, username: row.username, is_admin: !!row.is_admin, token };
+  // modo livre só existe para ADM, conferido aqui no servidor
+  return { id: row.id, username: row.username, is_admin: !!row.is_admin, free: !!row.is_admin && !!row.free_mode, token };
 }
 
 // Limite de tentativas por janela de tempo (ex.: login por IP).

@@ -1,0 +1,75 @@
+// Painel ADM. Este arquivo NÃO vai para os jogadores: o servidor só entrega em
+// /api/admin/ui.js para sessões de conta ADM. Cada ação ainda é conferida no servidor.
+import { S, h, api, act, render, toast, go, fmt, heroName, setState } from '/app.js';
+
+const adminData = { players: null, log: [], target: null };
+function loadAdmin() {
+  return api('GET', '/api/admin/players').then(r => { adminData.players = r.players; adminData.log = r.log; if (S.tab === 'admin') render(); })
+    .catch(e => toast(e.message));
+}
+export function viewAdmin(main) {
+  const st = S.state;
+  if (!adminData.target) adminData.target = st.user.name;
+  if (!adminData.players) loadAdmin();
+  const target = h('input', { value: adminData.target, maxlength: 20, oninput: e => { adminData.target = e.target.value.trim(); } });
+  const num = (name, label) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, type: 'number', min: 0, max: 10000000, inputmode: 'numeric', placeholder: '0' }));
+  const grantForm = h('form', { class: 'card', onsubmit: e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const body = { username: adminData.target };
+    for (const k of ['gold', 'patacas', 'minerio', 'protecao']) { const v = parseInt(f.get(k) || '0', 10); if (v) body[k] = v; }
+    act(async () => {
+      const r = await api('POST', '/api/admin/grant', body);
+      if (r.state) setState(r.state);
+      toast(`Adicionado para ${r.target}.`); e.target.reset(); loadAdmin(); render();
+    });
+  } },
+    h('h3', {}, 'Adicionar recursos'),
+    h('div', { class: 'grid2' }, num('gold', 'Ouro'), num('patacas', 'Patacas'), num('minerio', 'Minério'), num('protecao', 'Pedra de Proteção')),
+    h('button', { class: 'btn red block', type: 'submit' }, 'Adicionar'));
+  const heroSel = h('select', { name: 'hero' }, h('option', { value: 'all' }, 'Todos os heróis'),
+    Object.entries(S.catalog.heroes).map(([k, d]) => h('option', { value: k }, d.name)));
+  const levelForm = h('form', { class: 'card', onsubmit: e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    act(async () => {
+      const r = await api('POST', '/api/admin/hero-level', { username: adminData.target, hero: f.get('hero'), level: parseInt(f.get('level'), 10) });
+      if (r.state) setState(r.state);
+      toast(`${r.changed.length} herói(s) de ${r.target} ajustados.`); loadAdmin(); render();
+    });
+  } },
+    h('h3', {}, 'Nível dos heróis (sem custo)'),
+    h('p', { class: 'muted' }, 'Respeita o máximo de cada raridade (3★ 30, 4★ 35, 5★ 40). Também dá para baixar.'),
+    h('div', { class: 'grid2' },
+      h('label', { class: 'field' }, h('span', {}, 'Herói'), heroSel),
+      h('label', { class: 'field' }, h('span', {}, 'Nível'), h('input', { name: 'level', type: 'number', min: 1, max: 40, value: 30, required: true }))),
+    h('button', { class: 'btn red block', type: 'submit' }, 'Aplicar'));
+  main.append(
+    h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'),
+    h('h2', { class: 'title' }, 'Painel ADM'),
+    h('p', { class: 'muted' }, 'Ferramentas de teste. Cada ação fica registrada no histórico abaixo.'),
+    h('section', { class: `card free-card ${st.user.free ? 'on' : ''}` },
+      h('div', { class: 'row spread' },
+        h('div', {}, h('h3', {}, 'Modo livre'),
+          h('span', { class: 'muted' }, st.user.free ? 'Ligado: invocar, melhorar, refinar e masmorras não gastam nada na sua conta.' : 'Desligado: sua conta gasta recursos como qualquer jogador.')),
+        h('button', { class: `btn ${st.user.free ? 'red' : ''}`, onclick: () => act(async () => {
+          const r = await api('POST', '/api/admin/free-mode', { on: !st.user.free });
+          setState(r.state); toast(r.state.user.free ? 'Modo livre ligado.' : 'Modo livre desligado.'); loadAdmin(); render();
+        }) }, st.user.free ? 'Desligar' : 'Ligar'))),
+    h('section', { class: 'card' }, h('label', { class: 'field' }, h('span', {}, 'Jogador alvo'), target),
+      h('button', { class: 'btn ghost small', onclick: () => { adminData.target = st.user.name; render(); } }, 'Usar minha conta')),
+    grantForm, levelForm,
+    h('section', { class: 'card' }, h('h3', {}, 'Jogadores'),
+      adminData.players ? h('div', { class: 'admin-table' }, adminData.players.map(p => h('button', { class: 'plain admin-row', onclick: () => { adminData.target = p.username; render(); window.scrollTo(0, 0); } },
+        h('b', {}, p.username, p.is_admin ? ' (ADM)' : ''),
+        h('span', { class: 'muted' }, `Estágio ${p.stage_max} · ${fmt(p.gold)} ouro · ${fmt(p.patacas)} patacas · ${p.heroes} heróis · ${p.total_pulls} invocações`))))
+        : h('p', { class: 'muted' }, 'Carregando…')),
+    h('section', { class: 'card' }, h('h3', {}, 'Histórico de ADM'),
+      adminData.log.length ? adminData.log.map(l => h('p', { class: 'muted log' },
+        `${new Date(l.at).toLocaleString('pt-BR')} · ${l.admin} → ${l.target}: `,
+        l.action === 'grant' ? Object.entries(l.detail).map(([k, v]) => `+${fmt(v)} ${k}`).join(', ')
+          : l.action === 'free-mode' ? `modo livre ${l.detail.on ? 'ligado' : 'desligado'}`
+          : `nível ${l.detail.map(d => `${heroName(d.hero)} ${d.from}→${d.to}`).join(', ')}`))
+        : h('p', { class: 'muted' }, 'Nada ainda.')));
+}
+

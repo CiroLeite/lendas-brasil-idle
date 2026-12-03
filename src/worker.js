@@ -11,6 +11,7 @@ import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
 import { pendingIdle, applyXp, publicHero, heroFull, powerOf } from './game/player.js';
 import { POWER_TABLE } from './game/power-table.js';
+import ADMIN_PANEL from './admin/panel.txt';
 import {
   STATS, SETS, STICKERS, DUNGEONS, DUNGEON_FLOORS, DUNGEON_COST, ENERGY_MAX, ENERGY_REGEN_MS, INVENTORY_MAX,
   EQUIP_SLOTS, MAX_REFINE, PATUA_MAX_LEVEL, RARITY_NAMES,
@@ -253,7 +254,7 @@ function stateView(ctx, user, now) {
   const partyHeroes = p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean);
   const en = currentEnergy(p, now);
   return {
-    user: { name: user.username, admin: !!user.is_admin },
+    user: { name: user.username, admin: !!user.is_admin, free: !!user.free },
     now,
     gold: p.gold, patacas: p.patacas, minerio: p.minerio, protecao: p.protecao,
     energy: en.energy, energyMax: ENERGY_MAX, energyNextMs: en.energy >= ENERGY_MAX ? 0 : ENERGY_REGEN_MS - (now - en.energy_at),
@@ -494,7 +495,8 @@ const ROUTES = {
     fightCooldown(p, now);
     const en = currentEnergy(p, now);
     p.energy = en.energy; p.energy_at = en.energy_at;
-    if (p.energy < DUNGEON_COST) throw new HttpError(400, 'Fôlego insuficiente. Ele volta com o tempo (1 a cada 5 min).');
+    const cost = user.free ? 0 : DUNGEON_COST;
+    if (p.energy < cost) throw new HttpError(400, 'Fôlego insuficiente. Ele volta com o tempo (1 a cada 5 min).');
     const party = partyForBattle(ctx);
     if (!party.length) throw new HttpError(400, 'Monte uma party primeiro.');
 
@@ -502,9 +504,9 @@ const ROUTES = {
     const drop = dropCollector(db, ctx, now);
     const results = [];
     let last;
-    for (let i = 0; i < runs && p.energy >= DUNGEON_COST; i++) {
-      if (p.energy >= ENERGY_MAX) p.energy_at = now; // regeneração recomeça quando sai do máximo
-      p.energy -= DUNGEON_COST;
+    for (let i = 0; i < runs && p.energy >= cost; i++) {
+      if (cost && p.energy >= ENERGY_MAX) p.energy_at = now; // regeneração recomeça quando sai do máximo
+      p.energy -= cost;
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       last = simulate(buildParty(party), buildEnemies(dungeonEnemies(d, floor)), seed);
       results.push(last.win);
@@ -555,7 +557,7 @@ const ROUTES = {
     const it = findItem(ctx, itemId);
     if (it.kind !== 'patua') throw new HttpError(400, 'Só patuás sobem de nível aqui.');
     if (it.level >= PATUA_MAX_LEVEL) throw new HttpError(400, 'Patuá já está no máximo.');
-    const cost = patuaUpgradeCost(it);
+    const cost = user.free ? 0 : patuaUpgradeCost(it);
     if (ctx.p.gold < cost) throw new HttpError(400, 'Ouro insuficiente.');
     ctx.p.gold -= cost;
     const { item, changed } = upgradePatua(it);
@@ -573,13 +575,13 @@ const ROUTES = {
     if (it.kind !== 'equip') throw new HttpError(400, 'Só equipamentos vão para o ferreiro.');
     if (it.level >= MAX_REFINE) throw new HttpError(400, 'Já está no +20.');
     const target = it.level + 1;
-    const cost = refineCost(target);
+    const cost = user.free ? { gold: 0, minerio: 0 } : refineCost(target);
     if (p.gold < cost.gold || p.minerio < cost.minerio) throw new HttpError(400, 'Ouro ou minério insuficiente.');
     const useProtect = !!protect && target > 10;
-    if (useProtect && p.protecao < 1) throw new HttpError(400, 'Você não tem Pedra de Proteção.');
+    if (useProtect && !user.free && p.protecao < 1) throw new HttpError(400, 'Você não tem Pedra de Proteção.');
     p.gold -= cost.gold;
     p.minerio -= cost.minerio;
-    if (useProtect) p.protecao -= 1;
+    if (useProtect && !user.free) p.protecao -= 1;
     const success = secureRandom() < refineChance(target);
     const before = it.level;
     if (success) it.level = target;
@@ -652,6 +654,26 @@ const ROUTES = {
     return json({ players: results, log: log.results.map(r => ({ ...r, detail: JSON.parse(r.detail) })) });
   },
 
+  // Código da tela de ADM: só sai do servidor para quem é ADM.
+  async 'GET /api/admin/ui.js'(request, env) {
+    await requireAdmin(request, env);
+    return new Response(ADMIN_PANEL, { headers: {
+      'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
+  },
+
+  async 'POST /api/admin/free-mode'(request, env) {
+    const admin = await requireAdmin(request, env);
+    const db = env.DB;
+    const { on } = await readBody(request);
+    if (typeof on !== 'boolean') throw new HttpError(400, 'Envie on: true ou false.');
+    const ctx = await loadPlayer(db, admin.id);
+    await commit(db, ctx.p, [
+      db.prepare(`UPDATE users SET free_mode = ? WHERE id = ? AND is_admin = 1 AND ${GUARD}`).bind(on ? 1 : 0, admin.id, admin.id, ctx.p.version),
+      adminLog(db, admin, admin, 'free-mode', { on }, ctx.p),
+    ]);
+    return json({ ok: true, state: stateView(await loadPlayer(db, admin.id), { ...admin, free: on }, Date.now()) });
+  },
+
   async 'POST /api/admin/grant'(request, env) {
     const admin = await requireAdmin(request, env);
     const db = env.DB;
@@ -707,6 +729,7 @@ const ROUTES = {
     } else {
       cost = count === 10 ? SUMMON10_COST : SUMMON_COST;
     }
+    if (user.free) cost = 0;
     if (p.patacas < cost) throw new HttpError(400, 'Patacas insuficientes.');
     const now = Date.now();
     const results = rollMany(p, banner, count);

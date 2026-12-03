@@ -190,3 +190,52 @@ test('ADM: só conta marcada usa as ferramentas, e tudo fica registrado', async 
   assert.equal(r.body.players.length, 2);
   assert.equal(r.body.log.length, 2);
 });
+
+test('ADM: modo livre não gasta recursos e só funciona para ADM', async () => {
+  const env = { DB: createDb() };
+  const adm = client(env);
+  await adm('POST', '/api/register', { username: 'livre', password: 'senhaforte1' });
+  let r = await adm('POST', '/api/admin/free-mode', { on: true });
+  assert.equal(r.status, 403, 'conta comum não liga');
+  env.DB.raw.exec("UPDATE users SET free_mode = 1 WHERE username = 'livre'");
+  r = await adm('GET', '/api/state');
+  assert.equal(r.body.user.free, false, 'flag sozinha não vale sem ser ADM');
+  env.DB.raw.exec("UPDATE users SET is_admin = 1 WHERE username = 'livre'");
+  r = await adm('POST', '/api/admin/free-mode', { on: true });
+  assert.equal(r.body.state.user.free, true);
+  env.DB.raw.exec('UPDATE players SET patacas = 0, gold = 0, minerio = 0, protecao = 0, energy = 0');
+  r = await adm('POST', '/api/summon', { banner: 'padrao', count: 10 });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.state.patacas, 0);
+  const arma = r.body.state.items.find(i => i.slot === 'arma');
+  for (let i = 0; i < 12; i++) {
+    r = await adm('POST', '/api/refine', { itemId: arma.id, protect: true });
+    assert.equal(r.status, 200);
+  }
+  assert.equal(r.body.state.gold, 0);
+  assert.equal(r.body.state.protecao, 0);
+  env.DB.raw.exec('UPDATE players SET stage_max = 5');
+  r = await adm('POST', '/api/dungeon', { id: 'gruta', floor: 1, runs: 3 });
+  assert.equal(r.status, 200, 'entra na masmorra sem fôlego');
+  r = await adm('POST', '/api/admin/free-mode', { on: false });
+  r = await adm('POST', '/api/summon', { banner: 'padrao', count: 1 });
+  assert.equal(r.status, 400, 'desligado volta a cobrar');
+});
+
+test('código do painel ADM só é entregue para ADM', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  await api('POST', '/api/register', { username: 'curioso', password: 'senhaforte1' });
+  let res = await worker.fetch(new Request(ORIGIN + '/api/admin/ui.js'), env);
+  assert.equal(res.status, 401, 'sem login');
+  const cookie = (await worker.fetch(new Request(ORIGIN + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    body: JSON.stringify({ username: 'curioso', password: 'senhaforte1' }) }), env)).headers.get('Set-Cookie').split(';')[0];
+  res = await worker.fetch(new Request(ORIGIN + '/api/admin/ui.js', { headers: { Cookie: cookie } }), env);
+  assert.equal(res.status, 403, 'jogador comum não recebe');
+  env.DB.raw.exec("UPDATE users SET is_admin = 1 WHERE username = 'curioso'");
+  res = await worker.fetch(new Request(ORIGIN + '/api/admin/ui.js', { headers: { Cookie: cookie } }), env);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /export function viewAdmin/);
+  const { readFileSync } = await import('node:fs');
+  assert.ok(!readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').includes('/api/admin/grant'), 'app.js público não tem o painel');
+});

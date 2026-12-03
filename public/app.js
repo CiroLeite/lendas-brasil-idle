@@ -189,10 +189,10 @@ function render() {
   const st = S.state;
   const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
   const main = h('main');
-  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdmin })[S.tab](main);
+  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader })[S.tab](main);
   app.replaceChildren(
     h('header', { class: 'topbar' },
-      h('div', { class: 'brand' }, 'Lendas do Brasil', h('small', {}, st.user.name)),
+      h('div', { class: 'brand' }, 'Lendas do Brasil', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
       h('span', { class: 'coin gold', title: 'Ouro' }, h('i'), fmt(st.gold)),
       h('span', { class: 'coin pataca', title: 'Patacas' }, h('i'), fmt(st.patacas))),
     main,
@@ -358,7 +358,7 @@ function viewMasmorras(main) {
         h('div', { class: 'row' },
           h('span', { class: 'muted' }, 'Repetir:'),
           [1, 3, 5, 10].map(n => h('button', { class: `chip ${S.dungeon.runs === n ? 'on' : ''}`, onclick: e => { e.stopPropagation(); S.dungeon.runs = n; render(); } }, `${n}×`))),
-        h('button', { class: 'btn red block', disabled: st.energy < d.cost, onclick: e => { e.stopPropagation(); runDungeon(id, f, S.dungeon.runs); } },
+        h('button', { class: 'btn red block', disabled: !st.user.free && st.energy < d.cost, onclick: e => { e.stopPropagation(); runDungeon(id, f, S.dungeon.runs); } },
           `Entrar · ${d.cost * S.dungeon.runs} fôlego`));
     }
     main.append(card);
@@ -629,7 +629,7 @@ function viewItemDetail(main, it) {
     const next = it.level < 12 && (it.level + 1) % 3 === 0 ? 'No próximo nível ganha um atributo novo ou reforça um existente.' : '';
     actions.append(h('h3', {}, `Melhorar (+${it.level}/12)`),
       it.upgradeCost != null ? h('p', { class: 'muted' }, `Custo: ${fmt(it.upgradeCost)} ouro. Sempre dá certo. ${next}`) : h('p', { class: 'muted' }, 'No máximo.'),
-      h('button', { class: 'btn red block', disabled: it.upgradeCost == null || st.gold < it.upgradeCost, onclick: () => act(async () => {
+      h('button', { class: 'btn red block', disabled: it.upgradeCost == null || (!st.user.free && st.gold < it.upgradeCost), onclick: () => act(async () => {
         const r = await api('POST', '/api/patua/upgrade', { itemId: it.id });
         setState(r.state);
         toast(r.changed ? `+${r.level}! ${r.changed.added ? 'Novo' : 'Reforço'}: ${statLine(r.changed.s, r.changed.v)}` : `Subiu para +${r.level}`);
@@ -639,7 +639,7 @@ function viewItemDetail(main, it) {
     const rf = it.refine;
     if (rf) {
       const risky = rf.target > 10;
-      const protectBox = h('input', { type: 'checkbox', id: 'protect', checked: S.protect || null, disabled: !risky || st.protecao < 1 || null, onchange: e => { S.protect = e.target.checked; } });
+      const protectBox = h('input', { type: 'checkbox', id: 'protect', checked: S.protect || null, disabled: !risky || (!st.user.free && st.protecao < 1) || null, onchange: e => { S.protect = e.target.checked; } });
       actions.append(h('h3', {}, `Ferreiro: +${it.level} → +${rf.target}`),
         h('div', { class: 'refine-box' },
           h('div', {}, h('span', { class: 'muted' }, 'Chance'), h('b', {}, pct(rf.chance))),
@@ -647,7 +647,7 @@ function viewItemDetail(main, it) {
           h('div', {}, h('span', { class: 'muted' }, 'Minério'), h('b', {}, fmt(rf.cost.minerio)))),
         risky ? h('p', { class: 'muted' }, `Se falhar, perde ${rf.loss} nível${rf.loss > 1 ? 'is' : ''}. A Pedra de Proteção evita a perda (você tem ${st.protecao}).`) : h('p', { class: 'muted' }, 'Até +10 nunca falha.'),
         risky ? h('label', { class: 'row check' }, protectBox, 'Usar Pedra de Proteção') : null,
-        h('button', { class: 'btn red block', disabled: st.gold < rf.cost.gold || st.minerio < rf.cost.minerio, onclick: () => act(async () => {
+        h('button', { class: 'btn red block', disabled: !st.user.free && (st.gold < rf.cost.gold || st.minerio < rf.cost.minerio), onclick: () => act(async () => {
           const r = await api('POST', '/api/refine', { itemId: it.id, protect: risky && S.protect });
           setState(r.state);
           toast(r.success ? `Sucesso! Agora +${r.after}.` : r.protected ? 'Falhou, mas a Pedra de Proteção segurou o nível.' : `Falhou… voltou para +${r.after}.`);
@@ -701,66 +701,14 @@ function viewAlbum(main) {
     h('p', { class: 'muted' }, 'Figurinhas caem dos inimigos na campanha e enquanto a party farma. As dos chefes vêm na primeira vitória contra eles. Cópias extras podem ser encaixadas em equipamentos.'));
 }
 
-// ---------- Painel ADM (o servidor confere a permissão em cada pedido) ----------
-const adminData = { players: null, log: [], target: null };
-function loadAdmin() {
-  return api('GET', '/api/admin/players').then(r => { adminData.players = r.players; adminData.log = r.log; if (S.tab === 'admin') render(); })
-    .catch(e => toast(e.message));
-}
-function viewAdmin(main) {
-  const st = S.state;
-  if (!adminData.target) adminData.target = st.user.name;
-  if (!adminData.players) loadAdmin();
-  const target = h('input', { value: adminData.target, maxlength: 20, oninput: e => { adminData.target = e.target.value.trim(); } });
-  const num = (name, label) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, type: 'number', min: 0, max: 10000000, inputmode: 'numeric', placeholder: '0' }));
-  const grantForm = h('form', { class: 'card', onsubmit: e => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    const body = { username: adminData.target };
-    for (const k of ['gold', 'patacas', 'minerio', 'protecao']) { const v = parseInt(f.get(k) || '0', 10); if (v) body[k] = v; }
-    act(async () => {
-      const r = await api('POST', '/api/admin/grant', body);
-      if (r.state) setState(r.state);
-      toast(`Adicionado para ${r.target}.`); e.target.reset(); loadAdmin(); render();
-    });
-  } },
-    h('h3', {}, 'Adicionar recursos'),
-    h('div', { class: 'grid2' }, num('gold', 'Ouro'), num('patacas', 'Patacas'), num('minerio', 'Minério'), num('protecao', 'Pedra de Proteção')),
-    h('button', { class: 'btn red block', type: 'submit' }, 'Adicionar'));
-  const heroSel = h('select', { name: 'hero' }, h('option', { value: 'all' }, 'Todos os heróis'),
-    Object.entries(S.catalog.heroes).map(([k, d]) => h('option', { value: k }, d.name)));
-  const levelForm = h('form', { class: 'card', onsubmit: e => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    act(async () => {
-      const r = await api('POST', '/api/admin/hero-level', { username: adminData.target, hero: f.get('hero'), level: parseInt(f.get('level'), 10) });
-      if (r.state) setState(r.state);
-      toast(`${r.changed.length} herói(s) de ${r.target} ajustados.`); loadAdmin(); render();
-    });
-  } },
-    h('h3', {}, 'Nível dos heróis (sem custo)'),
-    h('p', { class: 'muted' }, 'Respeita o máximo de cada raridade (3★ 30, 4★ 35, 5★ 40). Também dá para baixar.'),
-    h('div', { class: 'grid2' },
-      h('label', { class: 'field' }, h('span', {}, 'Herói'), heroSel),
-      h('label', { class: 'field' }, h('span', {}, 'Nível'), h('input', { name: 'level', type: 'number', min: 1, max: 40, value: 30, required: true }))),
-    h('button', { class: 'btn red block', type: 'submit' }, 'Aplicar'));
-  main.append(
-    h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'),
-    h('h2', { class: 'title' }, 'Painel ADM'),
-    h('p', { class: 'muted' }, 'Ferramentas de teste. Cada ação fica registrada no histórico abaixo.'),
-    h('section', { class: 'card' }, h('label', { class: 'field' }, h('span', {}, 'Jogador alvo'), target),
-      h('button', { class: 'btn ghost small', onclick: () => { adminData.target = st.user.name; render(); } }, 'Usar minha conta')),
-    grantForm, levelForm,
-    h('section', { class: 'card' }, h('h3', {}, 'Jogadores'),
-      adminData.players ? h('div', { class: 'admin-table' }, adminData.players.map(p => h('button', { class: 'plain admin-row', onclick: () => { adminData.target = p.username; render(); window.scrollTo(0, 0); } },
-        h('b', {}, p.username, p.is_admin ? ' (ADM)' : ''),
-        h('span', { class: 'muted' }, `Estágio ${p.stage_max} · ${fmt(p.gold)} ouro · ${fmt(p.patacas)} patacas · ${p.heroes} heróis · ${p.total_pulls} invocações`))))
-        : h('p', { class: 'muted' }, 'Carregando…')),
-    h('section', { class: 'card' }, h('h3', {}, 'Histórico de ADM'),
-      adminData.log.length ? adminData.log.map(l => h('p', { class: 'muted log' },
-        `${new Date(l.at).toLocaleString('pt-BR')} · ${l.admin} → ${l.target}: `,
-        l.action === 'grant' ? Object.entries(l.detail).map(([k, v]) => `+${fmt(v)} ${k}`).join(', ') : `nível ${l.detail.map(d => `${heroName(d.hero)} ${d.from}→${d.to}`).join(', ')}`))
-        : h('p', { class: 'muted' }, 'Nada ainda.')));
+// ---------- Painel ADM ----------
+// O código do painel não vem junto com o jogo: o servidor só entrega para a conta ADM.
+let adminView = null;
+function viewAdminLoader(main) {
+  if (adminView) return adminView(main);
+  main.append(h('p', { class: 'muted' }, 'Carregando painel…'));
+  import('/api/admin/ui.js').then(m => { adminView = m.viewAdmin; if (S.tab === 'admin') render(); })
+    .catch(() => { toast('Painel indisponível.'); go('base'); });
 }
 
 // ---------- Invocação ----------
@@ -792,8 +740,8 @@ function viewInvocar(main) {
       h('h2', {}, 'Chegada no Sertão'),
       h('p', { class: 'muted' }, `Metade do preço. 5★ garantido até a ${g.novatoLimit}ª invocação — faltam ${left}. Acaba quando sair um 5★.`),
       h('div', { class: 'summon-actions' },
-        h('button', { class: 'btn', disabled: st.patacas < g.novatoCost, onclick: () => doSummon('novato', 1) }, `1× · ${g.novatoCost}`),
-        h('button', { class: 'btn red', disabled: st.patacas < g.novatoCost * 10 || left < 10, onclick: () => doSummon('novato', 10) }, `10× · ${g.novatoCost * 10}`))));
+        h('button', { class: 'btn', disabled: !st.user.free && st.patacas < g.novatoCost, onclick: () => doSummon('novato', 1) }, `1× · ${g.novatoCost}`),
+        h('button', { class: 'btn red', disabled: (!st.user.free && st.patacas < g.novatoCost * 10) || left < 10, onclick: () => doSummon('novato', 10) }, `10× · ${g.novatoCost * 10}`))));
   }
   main.append(
     h('section', { class: 'card summon-banner' },
@@ -801,13 +749,15 @@ function viewInvocar(main) {
       h('h2', {}, 'Lendas do Sertão'),
       h('p', { class: 'muted' }, `Garantia de 5★: ${st.gacha.pity5}/${st.gacha.pityMax}. A contagem não zera ao trocar de banner. 10× garante pelo menos um 4★.`),
       h('div', { class: 'summon-actions' },
-        h('button', { class: 'btn', disabled: st.patacas < g.cost, onclick: () => doSummon('padrao', 1) }, `1× · ${g.cost}`),
-        h('button', { class: 'btn red', disabled: st.patacas < g.cost10, onclick: () => doSummon('padrao', 10) }, `10× · ${g.cost10}`))),
+        h('button', { class: 'btn', disabled: !st.user.free && st.patacas < g.cost, onclick: () => doSummon('padrao', 1) }, `1× · ${g.cost}`),
+        h('button', { class: 'btn red', disabled: !st.user.free && st.patacas < g.cost10, onclick: () => doSummon('padrao', 10) }, `10× · ${g.cost10}`))),
     h('section', { class: 'card' },
       h('h3', {}, 'Chances (públicas)'),
       h('table', { class: 'rates' }, [5, 4, 3].map(r => h('tr', {}, h('td', {}, stars(r)), h('td', { class: 'center' }, `${(g.rates[r] * 100).toFixed(0)}%`),
         h('td', { class: 'muted' }, Object.values(S.catalog.heroes).filter(x => x.rarity === r).map(x => x.name).join(', '))))),
       h('p', { class: 'muted' }, 'Patuás, equipamentos e figurinhas nunca saem na invocação: vêm só de jogar.')));
 }
+
+export { S, h, api, act, render, toast, go, fmt, heroName, setState };
 
 boot();

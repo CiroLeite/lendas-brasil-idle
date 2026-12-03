@@ -19,3 +19,9 @@ migrations_dir = "migrations"
 
 [observability]
 enabled = true
+
+# Arquivos .txt viram texto no servidor (usado para o painel ADM, que não vai para os jogadores).
+[[rules]]
+type = "Text"
+globs = ["**/*.txt"]
+fallthrough = true
