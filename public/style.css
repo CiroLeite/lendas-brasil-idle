@@ -293,3 +293,7 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .admin-table { display: grid; gap: 6px; }
 .admin-row { text-align: left; display: flex; flex-direction: column; border-bottom: 1px dashed var(--ink-2); padding: 6px 0; }
 .log { margin: 4px 0; font-size: 12px; }
+
+.speed-group { display: flex; gap: 6px; }
+.btn.speed { min-width: 46px; }
+.btn.speed.on { background: var(--ochre); }

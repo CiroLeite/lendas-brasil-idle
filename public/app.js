@@ -9,7 +9,17 @@ const S = {
   partyEdit: null, heroDetail: null, picker: null,
   bagView: 'patua', itemDetail: null, sellArmed: null, protect: false,
   summon: null,
+  speed: loadSpeed(),
 };
+
+// Velocidade da batalha fica salva neste navegador (preferência visual, não afeta o resultado).
+function loadSpeed() {
+  try { const v = Number(localStorage.getItem('battleSpeed')); return [1, 2, 3].includes(v) ? v : 1; } catch { return 1; }
+}
+function saveSpeed(v) {
+  S.speed = v;
+  try { localStorage.setItem('battleSpeed', String(v)); } catch { /* sem armazenamento: vale só nesta sessão */ }
+}
 const app = document.getElementById('app');
 
 // ---------- utilitários ----------
@@ -384,7 +394,7 @@ function runDungeon(id, floor, runs) {
 function playBattle(r, title, summary) {
   return new Promise(resolve => {
     const nodes = {};
-    let speed = 1, skip = false;
+    let skip = false;
     const mk = u => {
       const hp = bar(100), g = bar(0, 'g');
       const el = h('div', { class: `bu ${u.side}` },
@@ -396,11 +406,12 @@ function playBattle(r, title, summary) {
     const caption = h('div', { class: 'caption' }, title);
     const allies = r.units.filter(u => u.side === 'ally').map(mk);
     const enemies = r.units.filter(u => u.side === 'enemy').map(mk);
-    const speedBtn = h('button', { class: 'btn ghost small', onclick: () => { speed = speed === 1 ? 2.5 : 1; speedBtn.textContent = speed === 1 ? 'Velocidade 1×' : 'Velocidade 2,5×'; } }, 'Velocidade 1×');
-    const skipBtn = h('button', { class: 'btn small', onclick: () => { skip = true; } }, 'Pular');
+    const speedBtns = [1, 2, 3].map(v => h('button', { class: `btn small speed ${S.speed === v ? 'on' : 'ghost'}`, 'aria-pressed': String(S.speed === v),
+      onclick: () => { saveSpeed(v); speedBtns.forEach((b, i) => { const on = i + 1 === v; b.className = `btn small speed ${on ? 'on' : 'ghost'}`; b.setAttribute('aria-pressed', String(on)); }); } }, `${v}×`));
+    const skipBtn = h('button', { class: 'btn small red', onclick: () => { skip = true; } }, 'Pular');
     const root = h('div', { class: 'battle' },
       h('div', { class: 'arena' }, h('div', { class: 'side' }, enemies), caption, h('div', { class: 'side' }, allies)),
-      h('div', { class: 'controls' }, speedBtn, skipBtn));
+      h('div', { class: 'controls' }, h('div', { class: 'speed-group' }, speedBtns), skipBtn));
     document.body.append(root);
 
     const setHp = (id, hp) => { const nd = nodes[id]; nd.hp.firstChild.style.width = `${(hp / nd.max) * 100}%`; if (hp <= 0) nd.el.classList.add('dead'); };
@@ -409,7 +420,7 @@ function playBattle(r, title, summary) {
       nodes[id].el.append(f);
       setTimeout(() => f.remove(), 900);
     };
-    const wait = ms => new Promise(res => setTimeout(res, skip ? 0 : ms / speed));
+    const wait = ms => new Promise(res => setTimeout(res, skip ? 0 : ms / S.speed));
 
     (async () => {
       for (const ev of r.log) {
