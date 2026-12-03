@@ -405,8 +405,10 @@ const ROUTES = {
   async 'POST /api/admin/mfa/setup'(request, env) {
     const user = await requireAdminBasic(request, env);
     if (user.mfaConfigured) throw new HttpError(400, 'A verificação em 2 etapas já está configurada.');
-    const secret = base32Encode(randomBytes(20));
-    await env.DB.prepare('UPDATE users SET totp_pending = ? WHERE id = ? AND totp_secret IS NULL').bind(secret, user.id).run();
+    // se já existe uma chave aguardando confirmação, devolve a mesma (abrir a tela de novo não invalida o app)
+    const row = await env.DB.prepare('SELECT totp_pending FROM users WHERE id = ?').bind(user.id).first();
+    const secret = row.totp_pending || base32Encode(randomBytes(20));
+    if (!row.totp_pending) await env.DB.prepare('UPDATE users SET totp_pending = ? WHERE id = ? AND totp_secret IS NULL').bind(secret, user.id).run();
     const label = encodeURIComponent(`Lendas do Brasil:${user.username}`);
     return json({ secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('Lendas do Brasil')}&period=30&digits=6` });
   },

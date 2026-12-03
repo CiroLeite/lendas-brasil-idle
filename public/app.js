@@ -1,6 +1,7 @@
 // Cliente do jogo: só mostra o que o servidor manda e envia pedidos.
 // Nenhuma regra de jogo (chance, dano, recompensa) é decidida aqui.
 import { heroSvg, enemySvg, patuaSvg, equipSvg, stickerSvg, ICONS } from './art.js';
+import { qrSvg } from './qr.js';
 
 const S = {
   catalog: null, state: null, fetchedAt: 0, tab: 'base', busy: false,
@@ -745,11 +746,14 @@ function viewAdminLoader(main) {
     const groups = mfaUI.setup.secret.match(/.{1,4}/g).join(' ');
     main.append(h('section', { class: 'card' },
       h('ol', { class: 'steps' },
-        h('li', {}, 'No app autenticador, toque em “+” e escolha “Inserir chave de configuração” (ou “Digitar chave”).'),
-        h('li', {}, 'Nome da conta: Lendas do Brasil. Tipo: baseado em tempo.'),
-        h('li', {}, 'Digite esta chave:', h('code', { class: 'secret' }, groups)),
-        h('li', {}, 'Digite abaixo o código de 6 dígitos que o app mostrar.')),
-      h('p', { class: 'muted' }, 'Não mande essa chave para ninguém nem tire print. Ela só aparece agora.'),
+        h('li', {}, 'No Microsoft Authenticator, toque em “+” → “Outra conta (Google, Facebook etc.)”.'),
+        h('li', {}, 'Aponte a câmera do celular para este QR code:', h('div', { class: 'qr', html: qrSvg(mfaUI.setup.uri, 5) })),
+        h('li', {}, 'Digite abaixo o código de 6 dígitos que o app mostrar para “Lendas do Brasil”.')),
+      h('details', { class: 'manual' },
+        h('summary', {}, 'Não consegue escanear? Digitar a chave'),
+        h('p', { class: 'muted' }, 'No app, escolha “Ou inserir código manualmente”. A chave só tem letras de A a Z e números de 2 a 7 (não existe 0, 1, 8 nem 9: onde parecer 0 é a letra O, onde parecer 1 é a letra I).'),
+        h('code', { class: 'secret' }, groups)),
+      h('p', { class: 'muted' }, 'Se você já tinha cadastrado “Lendas do Brasil” no app antes, apague aquela entrada e escaneie de novo. Não mande este QR nem a chave para ninguém.'),
       form));
     return;
   }

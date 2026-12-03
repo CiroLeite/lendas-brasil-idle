@@ -175,12 +175,12 @@ export async function totpAt(secretB32, counter) {
   return String(code).padStart(6, '0');
 }
 
-// Aceita o código atual e o vizinho (relógio do celular adiantado/atrasado até 30 s).
+// Aceita o código atual e os vizinhos (relógio do celular adiantado/atrasado até 60 s).
 // Devolve o contador usado, para impedir reaproveitar o mesmo código.
 export async function verifyTotp(secretB32, code, lastCounter = 0, now = Date.now()) {
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return null;
   const cur = Math.floor(now / 30000);
-  for (const c of [cur - 1, cur, cur + 1]) {
+  for (const c of [cur - 2, cur - 1, cur, cur + 1, cur + 2]) {
     if (c <= lastCounter) continue;
     if (safeEqual(await totpAt(secretB32, c), code)) return c;
   }

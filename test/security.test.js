@@ -127,3 +127,16 @@ test('TOTP bate com o vetor oficial da RFC 6238', async () => {
   assert.equal(await totpAt(secret, Math.floor(1111111109 / 30)), '081804');
   assert.equal(await verifyTotp(secret, '081804', 0, 1111111109 * 1000), Math.floor(1111111109 / 30));
 });
+
+test('abrir a tela de configuração de novo mantém a mesma chave', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  await api('POST', '/api/register', { username: 'mesmachave', password: 'umaSenhaBoa9' });
+  env.DB.raw.exec('UPDATE users SET is_admin = 1');
+  const a = (await api('POST', '/api/admin/mfa/setup')).body.secret;
+  const b = (await api('POST', '/api/admin/mfa/setup')).body.secret;
+  assert.equal(a, b);
+  // relógio do celular 50 s atrasado ainda funciona
+  const code = await totpAt(a, Math.floor((Date.now() - 50000) / 30000));
+  assert.equal((await api('POST', '/api/admin/mfa/verify', { code })).status, 200);
+});

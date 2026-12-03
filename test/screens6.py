@@ -20,8 +20,14 @@ with sync_playwright() as p:
     pg.request.get('http://localhost:8787/__dev/admin'); pg.reload(); pg.wait_for_selector('.topbar')
     pg.click('text=Painel ADM'); pg.wait_for_selector('text=Gerar minha chave')
     pg.screenshot(path=f'{out}/1-mfa-intro.png')
-    pg.click('text=Gerar minha chave'); pg.wait_for_selector('code.secret')
-    secret = pg.text_content('code.secret').replace(' ', '')
+    pg.click('text=Gerar minha chave'); pg.wait_for_selector('.qr svg')
+    pg.screenshot(path=f'{out}/2-mfa-qr.png', full_page=True)
+    import cv2
+    img = cv2.imread(f'{out}/2-mfa-qr.png')
+    val = cv2.QRCodeDetector().detectAndDecode(img)[0]
+    print('QR lido do print:', val)
+    import urllib.parse
+    secret = urllib.parse.parse_qs(urllib.parse.urlparse(val).query)['secret'][0]
     pg.screenshot(path=f'{out}/2-mfa-chave.png', full_page=True)
     pg.fill('input[name=code]', totp(secret)); pg.click('text=Confirmar')
     pg.wait_for_selector('text=Modo livre', timeout=8000)
