@@ -2,6 +2,7 @@ name = "lendas-brasil-idle"
 main = "src/worker.js"
 account_id = "d0cad985dc30fc6c5e57bc6936f66ae5"
 compatibility_date = "2025-11-01"
+workers_dev = true
 
 # Arquivos do site (o que o navegador baixa). O Worker só responde /api/*.
 [assets]
