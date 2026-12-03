@@ -6,7 +6,7 @@ import {
 } from './auth.js';
 import {
   HEROES, CLASSES, ELEMENTS, MAPS, MAX_STAGE, RATES, PITY_5, NOVATO_LIMIT, NOVATO_COST, SUMMON_COST, SUMMON10_COST,
-  STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, RARITY_MAX_LEVEL, stageInfo, dungeonEnemies,
+  STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, RARITY_MAX_LEVEL, REGIONS, stageInfo, dungeonEnemies,
 } from './game/data.js';
 import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
@@ -297,7 +297,7 @@ function stateView(ctx, user, now) {
       const row = stickers.find(s => s.sticker_key === k);
       return { key: k, count: row ? row.count : 0, inAlbum: !!(row && row.in_album) };
     }),
-    album: { pasted: album.pasted, total: album.total, complete: album.complete, bonus: album.bonus },
+    album: { pasted: album.pasted, total: album.total, complete: album.complete, bonus: album.bonus, pages: album.pages },
     idle: { minutes: idle.minutes, gold: idle.gold, xp: idle.xp, minerio: idle.minerio, elapsed: idle.elapsed, capMs: OFFLINE_CAP_MS,
       rate: p.stage_max ? stageInfo(Math.min(p.farm_stage, p.stage_max)).rate : { gold: 0, xp: 0, minerio: 0 } },
     gacha: { pity5: p.pity5, pityMax: PITY_5, novatoPulls: p.novato_pulls, novatoLimit: NOVATO_LIMIT,
@@ -438,15 +438,16 @@ const ROUTES = {
     return json({
       elements: ELEMENTS,
       classes: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, { name: c.name, role: c.role, skill: c.skill }])),
-      heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio }])),
+      heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio, region: h.region }])),
       maps: MAPS,
+      regions: REGIONS,
       power: POWER_TABLE,
       gacha: { rates: RATES, pity: PITY_5, cost: SUMMON_COST, cost10: SUMMON10_COST, novatoCost: NOVATO_COST, novatoLimit: NOVATO_LIMIT },
       stats: STATS,
       sets: SETS,
       equipSlots: Object.fromEntries(Object.entries(EQUIP_SLOTS).map(([k, v]) => [k, v.name])),
-      stickers: Object.fromEntries(Object.entries(STICKERS).map(([k, s]) => [k, { name: s.name, bonus: s.bonus, boss: !!s.boss, el: s.el }])),
-      dungeons: Object.fromEntries(Object.entries(DUNGEONS).map(([k, d]) => [k, { name: d.name, sets: d.sets, el: d.el, unlock: d.unlock,
+      stickers: Object.fromEntries(Object.entries(STICKERS).map(([k, s]) => [k, { name: s.name, bonus: s.bonus, boss: !!s.boss, el: s.el, region: s.region }])),
+      dungeons: Object.fromEntries(Object.entries(DUNGEONS).map(([k, d]) => [k, { name: d.name, region: d.region, sets: d.sets, el: d.el, unlock: d.unlock,
         floors: DUNGEON_FLOORS, cost: DUNGEON_COST, drops: Array.from({ length: DUNGEON_FLOORS }, (_, i) => dungeonRarityWeights(i + 1).map(w => Math.round(w))) }])),
     });
   },
@@ -463,7 +464,7 @@ const ROUTES = {
     if (!Number.isInteger(n) || n < 1 || n > MAX_STAGE) throw new HttpError(400, 'Estágio inválido.');
     const s = stageInfo(n);
     const ctx = await loadPlayer(env.DB, user.id);
-    return json({ n: s.n, map: s.map, boss: s.boss, enemies: s.enemies, rate: s.rate, firstClear: s.firstClear,
+    return json({ n: s.n, map: s.map, region: s.region, regionName: s.regionName, boss: s.boss, guardian: s.guardian, enemies: s.enemies, rate: s.rate, firstClear: s.firstClear,
       recPower: POWER_TABLE.stages[n], winChance: winChance(ctx, s.enemies) });
   },
 

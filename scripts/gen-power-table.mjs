@@ -23,7 +23,7 @@ function winRate(m, enemies) {
   return wins / SIMS;
 }
 function recommended(enemies) {
-  let lo = 0.05, hi = 20;
+  let lo = 0.05, hi = 120;
   for (let i = 0; i < 22; i++) {
     const mid = Math.sqrt(lo * hi);
     if (winRate(mid, enemies) >= 0.6) hi = mid; else lo = mid;

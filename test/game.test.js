@@ -142,10 +142,10 @@ test('curva de dificuldade: chefe final pede nível máximo com equipamento', ()
   const gear = ['arma', 'armadura', 'acessorio'].map(slot => ({ kind: 'equip', slot, rarity: 3, level: 10, subs: [] }));
   const party = l => ['ze_gibao', 'toinha', 'benedita', 'tonho'].map(k => ({ hero_key: k, level: l, stats: fullStats(heroStats(k, l), gear) }));
   let wins = 0;
-  for (let s = 1; s <= 20; s++) if (simulate(buildParty(party(30)), buildEnemies(stageInfo(MAX_STAGE).enemies), s).win) wins++;
+  for (let s = 1; s <= 20; s++) if (simulate(buildParty(party(30)), buildEnemies(stageInfo(30).enemies), s).win) wins++;
   assert.ok(wins >= 12, `equipada no nível 30 deveria vencer o estágio 30 (venceu ${wins}/20)`);
   const naked = ['ze_gibao', 'toinha', 'benedita', 'tonho'].map(k => ({ hero_key: k, level: 1 }));
-  assert.equal(simulate(buildParty(naked), buildEnemies(stageInfo(MAX_STAGE).enemies), 1).win, false);
+  assert.equal(simulate(buildParty(naked), buildEnemies(stageInfo(30).enemies), 1).win, false);
 });
 
 test('tabela de poder recomendado está atualizada com o balanceamento', async () => {

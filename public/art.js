@@ -16,6 +16,14 @@ const GLYPHS = {
   capoeirista: `<path d="M20 12 Q12 32 20 52" stroke="${INK}" stroke-width="3.2" fill="none"/><line x1="20" y1="12" x2="20" y2="52" stroke="${INK}" stroke-width="1.3"/><circle cx="25" cy="42" r="6" fill="${INK}"/><path d="M36 20 L46 30 M36 30 L46 20" stroke="${INK}" stroke-width="3"/><path d="M34 44 Q42 36 48 44" stroke="${INK}" stroke-width="3" fill="none"/>`,
   // peixe do pescador
   pescador: `<path d="M14 32 Q28 18 44 32 Q28 46 14 32Z" fill="${INK}"/><path d="M44 32 L54 24 L52 32 L54 40Z" fill="${INK}"/><circle cx="22" cy="30" r="2" fill="${PAPER}"/><path d="M28 26 Q32 32 28 38 M34 26 Q38 32 34 38" stroke="${PAPER}" stroke-width="1.4" fill="none"/>`,
+  // pandeiro do sambista
+  sambista: `<circle cx="32" cy="32" r="14" fill="none" stroke="${INK}" stroke-width="4"/>${[0, 60, 120, 180, 240, 300].map(a => `<rect x="30" y="15" width="4" height="5" rx="1" fill="${INK}" transform="rotate(${a} 32 32)"/>`).join('')}<circle cx="32" cy="32" r="9" fill="${INK}" opacity=".15"/>`,
+  // microfone do MC
+  mc: `<rect x="26" y="12" width="12" height="18" rx="6" fill="${INK}"/><path d="M22 26 Q22 38 32 38 Q42 38 42 26" stroke="${INK}" stroke-width="3" fill="none"/><path d="M32 38 V48 M25 49 H39" stroke="${INK}" stroke-width="3.5"/><path d="M28 17 H36 M28 21 H36 M28 25 H36" stroke="${PAPER}" stroke-width="1.3"/>`,
+  // lata de spray do grafiteiro
+  grafiteiro: `<rect x="24" y="22" width="14" height="26" rx="3" fill="${INK}"/><rect x="28" y="16" width="6" height="7" fill="${INK}"/><circle cx="44" cy="15" r="2" fill="${INK}"/><circle cx="48" cy="20" r="1.6" fill="${INK}"/><circle cx="45" cy="24" r="1.3" fill="${INK}"/><path d="M26 32 H36" stroke="${PAPER}" stroke-width="2"/>`,
+  // chapéu de fitas do brincante
+  brincante: `<path d="M18 30 Q32 14 46 30Z" fill="${INK}"/><rect x="16" y="29" width="32" height="4" rx="2" fill="${INK}"/>${[20, 26, 32, 38, 44].map((x, i) => `<path d="M${x} 33 q${i % 2 ? 3 : -3} 8 0 16" stroke="${INK}" stroke-width="2" fill="none"/>`).join('')}`,
   // mandacaru do mateiro
   mateiro: `<rect x="28" y="14" width="8" height="38" rx="4" fill="${INK}"/><path d="M28 36 H22 Q18 36 18 32 V22" stroke="${INK}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M36 30 H42 Q46 30 46 26 V18" stroke="${INK}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M32 18 V48" stroke="${PAPER}" stroke-width="1.2" stroke-dasharray="2 3"/>`,
 };

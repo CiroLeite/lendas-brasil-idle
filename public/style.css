@@ -306,3 +306,11 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .qr svg { border: 3px solid var(--ink); border-radius: 6px; max-width: 100%; height: auto; }
 .manual { margin: 8px 0 12px; }
 .manual summary { font-weight: 800; cursor: pointer; }
+
+/* ---------- Regiões ---------- */
+.region h2 { margin-bottom: 4px; }
+.macro { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; background: var(--ink); color: var(--paper); padding: 2px 8px; border-radius: 10px; }
+.map-name { margin: 12px 0 6px; font-size: 15px; color: var(--ink-2); }
+.locked-region { opacity: .6; }
+.guardian-note { background: #e5f4e4; border: 2px solid var(--green); border-radius: 8px; padding: 6px 9px; font-size: 13px; }
+.album-page.complete { background: #fff4dc; }

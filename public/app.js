@@ -182,8 +182,8 @@ function renderLogin(mode = 'login') {
   app.replaceChildren(h('div', { class: 'login' },
     h('div', { class: 'hero-title' },
       h('span', { class: 'token', html: heroSvg('vaqueiro', 'sol', 5, 96) }),
-      h('h1', {}, 'Lendas do Brasil'),
-      h('p', {}, 'Capítulo I — O Sertão')),
+      h('h1', {}, 'Brasilenda'),
+      h('p', {}, 'Lendas do Brasil inteiro')),
     form));
   user.focus();
 }
@@ -196,7 +196,7 @@ function render() {
   ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader })[S.tab](main);
   app.replaceChildren(
     h('header', { class: 'topbar' },
-      h('div', { class: 'brand' }, 'Lendas do Brasil', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
+      h('div', { class: 'brand' }, 'Brasilenda', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
       h('span', { class: 'coin gold', title: 'Ouro' }, h('i'), fmt(st.gold)),
       h('span', { class: 'coin pataca', title: 'Patacas' }, h('i'), fmt(st.patacas))),
     main,
@@ -289,18 +289,30 @@ function viewCampanha(main) {
   main.append(teamPower());
   if (S.campView === 'masmorras') return viewMasmorras(main);
   const st = S.state;
-  for (const m of S.catalog.maps) {
-    main.append(h('section', { class: 'card' },
-      h('h2', {}, m.name),
-      h('div', { class: 'stage-grid' }, Array.from({ length: m.to - m.from + 1 }, (_, i) => {
-        const n = m.from + i;
-        const rec = S.catalog.power.stages[n];
-        const cls = ['stage', n % 10 === 0 && 'boss', n <= st.stageMax && 'done', n === st.stageMax + 1 && 'next',
-          n > st.stageMax + 1 && 'lock', n === st.farmStage && st.stageMax && 'farm', n === S.selStage && 'sel', byPower(rec).cls].filter(Boolean).join(' ');
-        return h('button', { class: cls, disabled: n > st.stageMax + 1, onclick: () => openStage(n), 'aria-label': `Estágio ${n}, poder recomendado ${rec}` },
-          h('span', {}, n), h('small', {}, fmtK(rec)));
-      })),
-      S.selStage >= m.from && S.selStage <= m.to ? stagePanel() : null));
+  for (const r of S.catalog.regions) {
+    const open = st.stageMax + 1 >= r.from;
+    const done = st.stageMax >= r.to;
+    if (!open) {
+      main.append(h('section', { class: 'card region locked-region' },
+        h('div', { class: 'row spread' }, h('h2', {}, r.name), h('span', { class: 'macro' }, r.macro)),
+        h('p', { class: 'muted' }, `Abre ao vencer o estágio ${r.from - 1}. Poder recomendado: ${fmtK(S.catalog.power.stages[r.from])} a ${fmtK(S.catalog.power.stages[r.to])}.`)));
+      continue;
+    }
+    const sec = h('section', { class: 'card region' },
+      h('div', { class: 'row spread' }, h('h2', {}, r.name, done ? ' ✓' : ''), h('span', { class: 'macro' }, r.macro)));
+    for (const m of S.catalog.maps.filter(x => x.region === r.id)) {
+      sec.append(h('h3', { class: 'map-name' }, m.name),
+        h('div', { class: 'stage-grid' }, Array.from({ length: m.to - m.from + 1 }, (_, i) => {
+          const n = m.from + i;
+          const rec = S.catalog.power.stages[n];
+          const cls = ['stage', n % 10 === 0 && 'boss', n <= st.stageMax && 'done', n === st.stageMax + 1 && 'next',
+            n > st.stageMax + 1 && 'lock', n === st.farmStage && st.stageMax && 'farm', n === S.selStage && 'sel', byPower(rec).cls].filter(Boolean).join(' ');
+          return h('button', { class: cls, disabled: n > st.stageMax + 1, onclick: () => openStage(n), 'aria-label': `Estágio ${n}, poder recomendado ${rec}` },
+            h('span', {}, n), h('small', {}, fmtK(rec)));
+        })),
+        ...(S.selStage >= m.from && S.selStage <= m.to ? [stagePanel()] : []));
+    }
+    main.append(sec);
   }
 }
 
@@ -310,7 +322,8 @@ function stagePanel() {
   const info = S.stageInfo;
   const canFarm = n <= st.stageMax;
   return h('div', { class: 'card' },
-    h('div', { class: 'row spread' }, h('h3', {}, `${info?.boss ? 'Chefe · ' : ''}Estágio ${n}`), info ? h('span', { class: 'muted' }, `${fmt(info.rate.gold)} ouro/min`) : null),
+    h('div', { class: 'row spread' }, h('h3', {}, `${info?.guardian ? 'Prova · ' : info?.boss ? 'Chefe · ' : ''}Estágio ${n}`), info ? h('span', { class: 'muted' }, `${fmt(info.rate.gold)} ouro/min`) : null),
+    info?.guardian ? h('p', { class: 'guardian-note' }, 'Guardiã da natureza: aqui não é caçada. Vencer a prova faz ela reconhecer a party e passar a proteger o mapa.') : null,
     info ? h('div', { class: 'enemy-list' }, info.enemies.map(e =>
       h('div', { class: 'e' }, h('span', { class: 'token', html: enemySvg(e.el, e.boss, 30) }), e.name, ' ', elTag(e.el)))) : h('p', { class: 'muted' }, 'Carregando…'),
     info ? powerBox(info.recPower, info.winChance) : powerBox(S.catalog.power.stages[n], null),
@@ -689,20 +702,22 @@ function viewAlbum(main) {
   const st = S.state;
   const al = st.album;
   main.append(h('section', { class: 'card' },
-    h('div', { class: 'row spread' }, h('h2', {}, 'Álbum do Sertão'), h('span', { class: 'muted' }, `${al.pasted}/${al.total}`)),
+    h('div', { class: 'row spread' }, h('h2', {}, 'Álbum de Figurinhas'), h('span', { class: 'muted' }, `${al.pasted}/${al.total}`)),
     bar((al.pasted / al.total) * 100, 'xp'),
-    h('p', { class: 'muted' }, `Cada figurinha colada: +1% de vida para todos os heróis. Página completa: +5% de ataque para todos. Bônus atual: ${Object.entries(al.bonus).filter(([, v]) => v).map(([k, v]) => statLine(k, v)).join(', ') || 'nenhum'}.`),
-    h('div', { class: 'album' }, st.stickers.map(s => {
-      const c = S.catalog.stickers[s.key];
-      return h('div', { class: `album-slot ${s.inAlbum ? 'pasted' : ''}` },
-        svg(stickerSvg(c.el || 'sol', c.boss, s.inAlbum || s.count > 0, 60)),
-        h('small', {}, s.inAlbum || s.count > 0 ? c.name : '???'),
-        s.count ? h('small', { class: 'muted' }, `${s.count} solta${s.count > 1 ? 's' : ''}`) : null,
-        !s.inAlbum && s.count > 0 ? h('button', { class: 'btn small', onclick: () => act(async () => {
-          const r = await api('POST', '/api/sticker/album', { key: s.key });
-          setState(r.state); toast(`${c.name} colada no álbum!`); render();
-        }) }, 'Colar') : null);
-    }))),
+    h('p', { class: 'muted' }, `Cada figurinha colada: +1% de vida para todos os heróis. Cada página completa: +3% de ataque para todos. Bônus atual: ${Object.entries(al.bonus).filter(([, v]) => v).map(([k, v]) => statLine(k, v)).join(', ') || 'nenhum'}.`)),
+    ...al.pages.map(pg => h('section', { class: `card album-page ${pg.complete ? 'complete' : ''}` },
+      h('div', { class: 'row spread' }, h('h3', {}, pg.name, pg.complete ? ' ✓' : ''), h('span', { class: 'muted' }, `${pg.pasted}/${pg.total}`)),
+      h('div', { class: 'album' }, st.stickers.filter(s => S.catalog.stickers[s.key].region === pg.id).map(s => {
+        const c = S.catalog.stickers[s.key];
+        return h('div', { class: `album-slot ${s.inAlbum ? 'pasted' : ''}` },
+          svg(stickerSvg(c.el || 'sol', c.boss, s.inAlbum || s.count > 0, 60)),
+          h('small', {}, s.inAlbum || s.count > 0 ? c.name : '???'),
+          s.count ? h('small', { class: 'muted' }, `${s.count} solta${s.count > 1 ? 's' : ''}`) : null,
+          !s.inAlbum && s.count > 0 ? h('button', { class: 'btn small', onclick: () => act(async () => {
+            const r = await api('POST', '/api/sticker/album', { key: s.key });
+            setState(r.state); toast(`${c.name} colada no álbum!`); render();
+          }) }, 'Colar') : null);
+      })))),
     h('p', { class: 'muted' }, 'Figurinhas caem dos inimigos na campanha e enquanto a party farma. As dos chefes vêm na primeira vitória contra eles. Cópias extras podem ser encaixadas em equipamentos.'));
 }
 

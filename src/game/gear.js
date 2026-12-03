@@ -27,6 +27,10 @@ export const SETS = {
   gaviao:    { name: 'Gavião',     pieces: 2, bonus: { crit: 12 },    desc: '2 peças: +12% de chance crítica' },
   asabranca: { name: 'Asa-Branca', pieces: 4, bonus: { spd_pct: 25 }, desc: '4 peças: +25% de velocidade' },
   luacheia:  { name: 'Lua Cheia',  pieces: 4, bonus: { cdmg: 40 },    desc: '4 peças: +40% de dano crítico' },
+  pequi:     { name: 'Pequi',      pieces: 2, bonus: { atk_pct: 8, crit: 4 }, desc: '2 peças: +8% de ataque e +4% de chance crítica' },
+  vitoria:   { name: 'Vitória-Régia', pieces: 4, bonus: { hp_pct: 30 }, desc: '4 peças: +30% de vida' },
+  grafite:   { name: 'Grafite',    pieces: 2, bonus: { cdmg: 20 },    desc: '2 peças: +20% de dano crítico' },
+  chimarrao: { name: 'Chimarrão',  pieces: 2, bonus: { hp_pct: 10, def_pct: 10 }, desc: '2 peças: +10% de vida e +10% de defesa' },
 };
 
 // atributo principal possível em cada encaixe (como no Summoners War)
@@ -144,15 +148,53 @@ export const STICKERS = {
   cabra_cabriola: { name: 'Cabra Cabriola', el: 'fogo',         bonus: { atk_pct: 12 }, boss: true },
   corpo_seco:     { name: 'Corpo-Seco', el: 'mata',             bonus: { hp_pct: 12, def_pct: 8 }, boss: true },
   lobisomem:      { name: 'Lobisomem', el: 'lua',              bonus: { cdmg: 20, crit: 6 }, boss: true },
+  // Cerrado e Chapadas
+  ema:            { name: 'Ema Brava', el: 'sol', region: 'cerrado', bonus: { spd: 5 } },
+  cupinzeiro:     { name: 'Cupinzeiro Vivo', el: 'mata', region: 'cerrado', bonus: { def_pct: 12 } },
+  seriema:        { name: 'Seriema', el: 'fogo', region: 'cerrado', bonus: { crit: 6 } },
+  vereda:         { name: 'Assombração da Vereda', el: 'lua', region: 'cerrado', bonus: { hp_pct: 10 } },
+  romaozinho:     { name: 'Romãozinho', el: 'fogo', region: 'cerrado', bonus: { atk_pct: 9 } },
+  pe_de_garrafa:  { name: 'Pé de Garrafa', el: 'mata', region: 'cerrado', bonus: { hp_pct: 14, atk_pct: 6 }, boss: true },
+  // Rios e Várzeas
+  piranha:        { name: 'Piranha-preta', el: 'agua', region: 'rios', bonus: { atk_pct: 10 } },
+  jacare:         { name: 'Jacaré-açu', el: 'mata', region: 'rios', bonus: { def_pct: 12 } },
+  poraque:        { name: 'Poraquê', el: 'sol', region: 'rios', bonus: { crit: 6 } },
+  boto:           { name: 'Boto Travesso', el: 'lua', region: 'rios', bonus: { spd: 5 } },
+  cobra_grande:   { name: 'Cobra Grande', el: 'agua', region: 'rios', bonus: { hp_pct: 18 }, boss: true },
+  // Metrópole
+  pombo:          { name: 'Pombo do Centro', el: 'sol', region: 'metropole', bonus: { spd: 5 } },
+  rato:           { name: 'Rato de Bueiro', el: 'agua', region: 'metropole', bonus: { crit: 6 } },
+  metro:          { name: 'Assombração do Metrô', el: 'lua', region: 'metropole', bonus: { atk_pct: 10 } },
+  onibus:         { name: 'Ônibus Assombrado', el: 'fogo', region: 'metropole', bonus: { def_pct: 13 } },
+  loira:          { name: 'Loira do Banheiro', el: 'lua', region: 'metropole', bonus: { cdmg: 25, crit: 5 }, boss: true },
+  // Pampa
+  queroquero:     { name: 'Quero-quero Brabo', el: 'sol', region: 'pampa', bonus: { spd: 6 } },
+  graxaim:        { name: 'Graxaim', el: 'mata', region: 'pampa', bonus: { crit: 7 } },
+  touro:          { name: 'Touro Xucro', el: 'fogo', region: 'pampa', bonus: { hp_pct: 12 } },
+  minuano:        { name: 'Vento Minuano', el: 'agua', region: 'pampa', bonus: { atk_pct: 10 } },
+  teiniagua:      { name: 'Teiniaguá', el: 'fogo', region: 'pampa', bonus: { atk_pct: 12, cdmg: 15 }, boss: true },
 };
+for (const s of Object.values(STICKERS)) s.region = s.region || 'sertao';
+
+export const ALBUM_PAGES = [
+  { id: 'sertao', name: 'Sertão' }, { id: 'cerrado', name: 'Cerrado e Chapadas' }, { id: 'rios', name: 'Rios e Várzeas' },
+  { id: 'metropole', name: 'Metrópole' }, { id: 'pampa', name: 'Pampa' },
+];
 export const ALBUM_PER_STICKER = { hp_pct: 1 };      // cada figurinha colada: +1% de vida para todos
-export const ALBUM_PAGE_BONUS = { atk_pct: 5 };      // página do Sertão completa: +5% de ataque para todos
+export const ALBUM_PAGE_BONUS = { atk_pct: 3 };      // cada página completa: +3% de ataque para todos
 
 export function albumBonus(stickerRows) {
-  const pasted = stickerRows.filter(s => s.in_album).length;
-  const out = { hp_pct: pasted * ALBUM_PER_STICKER.hp_pct };
-  if (pasted >= Object.keys(STICKERS).length) out.atk_pct = ALBUM_PAGE_BONUS.atk_pct;
-  return { bonus: out, pasted, total: Object.keys(STICKERS).length, complete: pasted >= Object.keys(STICKERS).length };
+  const pastedKeys = new Set(stickerRows.filter(s => s.in_album).map(s => s.sticker_key));
+  const pages = ALBUM_PAGES.map(pg => {
+    const keys = Object.keys(STICKERS).filter(k => STICKERS[k].region === pg.id);
+    const got = keys.filter(k => pastedKeys.has(k)).length;
+    return { id: pg.id, name: pg.name, pasted: got, total: keys.length, complete: got === keys.length };
+  });
+  const done = pages.filter(p => p.complete).length;
+  const out = { hp_pct: pastedKeys.size * ALBUM_PER_STICKER.hp_pct };
+  if (done) out.atk_pct = done * ALBUM_PAGE_BONUS.atk_pct;
+  const total = Object.keys(STICKERS).length;
+  return { bonus: out, pasted: pastedKeys.size, total, complete: pastedKeys.size === total, pages, pagesDone: done };
 }
 
 // ---------- Cálculo final de atributos ----------
@@ -197,13 +239,22 @@ export function fullStats(base, items, album = {}) {
 }
 
 // ---------- Masmorras ----------
+// from/to = estágio da campanha que o andar 1 e o andar 10 equivalem em dificuldade.
 export const DUNGEONS = {
-  gruta: { name: 'Gruta do Mandacaru', sets: ['mandacaru', 'facao'],     el: 'mata', unlock: 5,
-    mobs: ['calango', 'cascavel'], guardian: 'Guardião da Gruta' },
-  serra: { name: 'Serra do Couro',     sets: ['couro', 'gaviao'],        el: 'fogo', unlock: 8,
-    mobs: ['carcara', 'cascavel'], guardian: 'Vaqueiro Fantasma' },
-  acude: { name: 'Açude da Lua',       sets: ['asabranca', 'luacheia'], el: 'lua',  unlock: 12,
-    mobs: ['assombro', 'bode'], guardian: 'Mãe do Açude' },
+  gruta: { name: 'Gruta do Mandacaru', region: 'sertao', sets: ['mandacaru', 'facao'],     el: 'mata', unlock: 5,
+    from: 3, to: 30, mobs: ['calango', 'cascavel'], guardian: 'Guardião da Gruta' },
+  serra: { name: 'Serra do Couro',     region: 'sertao', sets: ['couro', 'gaviao'],        el: 'fogo', unlock: 8,
+    from: 3, to: 30, mobs: ['carcara', 'cascavel'], guardian: 'Vaqueiro Fantasma' },
+  acude: { name: 'Açude da Lua',       region: 'sertao', sets: ['asabranca', 'luacheia'], el: 'lua',  unlock: 12,
+    from: 3, to: 30, mobs: ['assombro', 'bode'], guardian: 'Mãe do Açude' },
+  veredas: { name: 'Gruta das Veredas', region: 'cerrado', sets: ['pequi', 'gaviao'],     el: 'mata', unlock: 33,
+    from: 33, to: 45, mobs: ['cupinzeiro', 'ema'], guardian: 'Guardião do Buritizal' },
+  igapo:   { name: 'Igapó Escuro',      region: 'rios', sets: ['vitoria', 'mandacaru'],    el: 'agua', unlock: 43,
+    from: 43, to: 55, mobs: ['piranha', 'jacare'], guardian: 'Mãe do Igapó' },
+  tuneis:  { name: 'Túneis do Metrô',   region: 'metropole', sets: ['grafite', 'facao'],   el: 'lua',  unlock: 53,
+    from: 53, to: 65, mobs: ['rato', 'metro'], guardian: 'Trem Fantasma' },
+  salamanca: { name: 'Salamanca do Jarau', region: 'pampa', sets: ['chimarrao', 'luacheia'], el: 'fogo', unlock: 63,
+    from: 63, to: 75, mobs: ['graxaim', 'touro'], guardian: 'Guardião da Salamanca' },
 };
 export const DUNGEON_FLOORS = 10;
 export const ENERGY_MAX = 60;

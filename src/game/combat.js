@@ -43,7 +43,7 @@ function effDef(u) {
   if (has(u, 'def_break')) d *= 0.6;
   return d;
 }
-function effSpd(u) { return u.spd * (has(u, 'slow') ? 0.7 : 1); }
+function effSpd(u) { return u.spd * (has(u, 'slow') ? 0.7 : 1) * (has(u, 'spd_up') ? 1.3 : 1); }
 function addBuff(u, type, turns, val = 0) {
   u.buffs = u.buffs.filter(b => b.type !== type);
   u.buffs.push({ type, turns, val });
@@ -61,7 +61,8 @@ export function simulate(allies, enemies, seed) {
     const em = elementMultiplier(att.el, tgt.el);
     const crit = R() < att.crit / 100;
     const variance = 0.9 + R() * 0.2;
-    let dmg = effAtk(att) * mult * (100 / (100 + effDef(tgt))) * em * variance * (crit ? 1 + att.cdmg / 100 : 1) * 3;
+    const marked = has(tgt, 'marked') ? 1.25 : 1;
+    let dmg = effAtk(att) * mult * (100 / (100 + effDef(tgt))) * em * variance * (crit ? 1 + att.cdmg / 100 : 1) * marked * 3;
     dmg = Math.max(1, Math.round(dmg));
     tgt.hp = Math.max(0, tgt.hp - dmg);
     tgt.ginga = Math.min(GINGA_MAX, tgt.ginga + 8);
@@ -174,6 +175,29 @@ export function simulate(allies, enemies, seed) {
         }
         case 'tarrafa':
           for (const f of foes) { hit(u, f, 0.75, ev); if (f.hp > 0) { addBuff(f, 'slow', 2); ev.buffs.push({ t: f.id, b: 'slow' }); } }
+          break;
+        case 'roda':
+          for (const a of allies) {
+            addBuff(a, 'spd_up', 2); ev.buffs.push({ t: a.id, b: 'spd_up' });
+            heal(u, a, effAtk(u) * 0.9, ev);
+          }
+          break;
+        case 'rima':
+          // acerta todos; quem está abaixo da metade da vida leva mais
+          for (const f of foes) hit(u, f, f.hp / f.maxHp < 0.5 ? 1.15 : 0.8, ev);
+          break;
+        case 'marca': {
+          const t = foes.reduce((a, b) => (a.maxHp > b.maxHp ? a : b)); // marca o mais resistente
+          addBuff(t, 'marked', 3); ev.buffs.push({ t: t.id, b: 'marked' });
+          hit(u, t, 0.9, ev);
+          break;
+        }
+        case 'cortejo':
+          for (const a of allies) {
+            addBuff(a, 'atk_up', 2); addBuff(a, 'spd_up', 2);
+            ev.buffs.push({ t: a.id, b: 'atk_up' }, { t: a.id, b: 'spd_up' });
+          }
+          hit(u, pickTarget(u), 0.6, ev);
           break;
         case 'arapuca':
           for (const f of foes) { hit(u, f, 0.5, ev); if (f.hp > 0) { addBuff(f, 'dot', 3, effAtk(u) * 0.9); ev.buffs.push({ t: f.id, b: 'dot' }); } }

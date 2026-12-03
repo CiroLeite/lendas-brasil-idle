@@ -1,0 +1,26 @@
+import sys, time
+from playwright.sync_api import sync_playwright
+out = sys.argv[1]; errors = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.goto('http://localhost:8787/'); pg.wait_for_selector('.login')
+    pg.click('text=Ainda não tem conta? Criar agora')
+    pg.fill('input[name=username]', 'Regiao_Teste'); pg.fill('input[name=password]', 'umaSenhaBoa9')
+    pg.click('button[type=submit]'); pg.wait_for_selector('.topbar')
+    pg.request.get('http://localhost:8787/__dev/late'); pg.reload(); pg.wait_for_selector('.topbar')
+    pg.click('nav.tabs >> text=Lutar'); time.sleep(0.5)
+    pg.screenshot(path=f'{out}/1-campanha.png', full_page=True)
+    pg.click('.stage >> text=50', force=True); pg.wait_for_selector('.guardian-note'); time.sleep(0.5)
+    pg.locator('.guardian-note').scroll_into_view_if_needed()
+    pg.screenshot(path=f'{out}/2-prova.png')
+    pg.click('button.btn.red:has-text("Lutar")'); pg.wait_for_selector('.battle'); time.sleep(2)
+    pg.screenshot(path=f'{out}/3-batalha.png')
+    pg.click('text=Pular'); pg.wait_for_selector('.battle .result'); pg.click('text=Continuar')
+    pg.click('nav.tabs >> text=Mochila'); pg.click('.seg >> text=Álbum'); time.sleep(0.4)
+    pg.screenshot(path=f'{out}/4-album.png', full_page=True)
+    pg.click('nav.tabs >> text=Heróis'); time.sleep(0.4)
+    pg.screenshot(path=f'{out}/5-herois.png', full_page=True)
+    b.close()
+print('ERRORS:', errors)
