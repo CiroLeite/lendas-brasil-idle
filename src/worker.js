@@ -10,6 +10,7 @@ import {
 import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
 import { pendingIdle, applyXp, publicHero, heroFull, powerOf } from './game/player.js';
+import { POWER_TABLE } from './game/power-table.js';
 import {
   STATS, SETS, STICKERS, DUNGEONS, DUNGEON_FLOORS, DUNGEON_COST, ENERGY_MAX, ENERGY_REGEN_MS, INVENTORY_MAX,
   EQUIP_SLOTS, MAX_REFINE, PATUA_MAX_LEVEL, RARITY_NAMES,
@@ -19,6 +20,16 @@ import {
 
 const MAX_BODY = 4096;
 const FIGHT_COOLDOWN_MS = 2500;
+const CHANCE_SIMS = 12;
+
+// Estima a chance de vitória simulando lutas com a party atual (sementes fixas, só para previsão).
+function winChance(ctx, enemies) {
+  const party = partyForBattle(ctx);
+  if (!party.length) return 0;
+  let wins = 0;
+  for (let s = 1; s <= CHANCE_SIMS; s++) if (simulate(buildParty(party), buildEnemies(enemies), s * 104729).win) wins++;
+  return wins / CHANCE_SIMS;
+}
 const GUARD = '(SELECT version FROM players WHERE user_id = ?) = ?';
 
 class HttpError extends Error {
@@ -320,6 +331,7 @@ const ROUTES = {
       classes: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, { name: c.name, role: c.role, skill: c.skill }])),
       heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio }])),
       maps: MAPS,
+      power: POWER_TABLE,
       gacha: { rates: RATES, pity: PITY_5, cost: SUMMON_COST, cost10: SUMMON10_COST, novatoCost: NOVATO_COST, novatoLimit: NOVATO_LIMIT },
       stats: STATS,
       sets: SETS,
@@ -337,11 +349,22 @@ const ROUTES = {
   },
 
   async 'GET /api/stage'(request, env, url) {
-    await requireUser(request, env);
+    const user = await requireUser(request, env);
     const n = Number(url.searchParams.get('n'));
     if (!Number.isInteger(n) || n < 1 || n > MAX_STAGE) throw new HttpError(400, 'Estágio inválido.');
     const s = stageInfo(n);
-    return json({ n: s.n, map: s.map, boss: s.boss, enemies: s.enemies, rate: s.rate, firstClear: s.firstClear });
+    const ctx = await loadPlayer(env.DB, user.id);
+    return json({ n: s.n, map: s.map, boss: s.boss, enemies: s.enemies, rate: s.rate, firstClear: s.firstClear,
+      recPower: POWER_TABLE.stages[n], winChance: winChance(ctx, s.enemies) });
+  },
+
+  async 'GET /api/dungeon/check'(request, env, url) {
+    const user = await requireUser(request, env);
+    const d = DUNGEONS[url.searchParams.get('id')];
+    const floor = Number(url.searchParams.get('floor'));
+    if (!d || !Number.isInteger(floor) || floor < 1 || floor > DUNGEON_FLOORS) throw new HttpError(400, 'Andar inválido.');
+    const ctx = await loadPlayer(env.DB, user.id);
+    return json({ recPower: POWER_TABLE.dungeons[url.searchParams.get('id')][floor], winChance: winChance(ctx, dungeonEnemies(d, floor)) });
   },
 
   async 'POST /api/claim'(request, env) {

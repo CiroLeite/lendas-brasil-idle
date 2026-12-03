@@ -260,3 +260,29 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 
 .drops { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; }
 .drop { display: flex; flex-direction: column; align-items: center; font-size: 10.5px; width: 56px; animation: pop .35s backwards; }
+
+/* ---------- Poder ---------- */
+.pw { font-weight: 800; font-size: 11px; color: var(--red); font-variant-numeric: tabular-nums; }
+.pw.big { font-size: 14px; }
+.team-power { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; background: var(--ink); color: var(--paper); border-radius: 9px; padding: 8px 12px; margin-bottom: 14px; }
+.team-power b { font-family: var(--serif); font-size: 22px; color: var(--ochre); }
+.team-power small { width: 100%; color: var(--paper-2); opacity: .75; font-size: 11px; }
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.05; }
+.stage small { font-family: var(--sans); font-size: 10px; font-weight: 800; }
+.stage.d-easy small { color: var(--green); } .stage.d-ok small { color: #a86f00; }
+.stage.d-hard small, .stage.d-vhard small { color: var(--red); }
+.stage.done small { color: var(--paper-2); }
+.stage.lock.d-vhard, .stage.lock.d-hard { opacity: .45; }
+.chip.floor { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; padding: 4px 9px; }
+.chip.floor small { font-size: 9.5px; }
+.chip.floor.d-easy { border-color: var(--green); } .chip.floor.d-ok { border-color: #c98c00; }
+.chip.floor.d-hard, .chip.floor.d-vhard { border-color: var(--red); }
+.chip.floor.on { border-color: var(--ink); }
+.power-box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 6px; align-items: stretch; margin: 10px 0; }
+.power-box > div { background: var(--paper-2); border: 2px solid var(--ink); border-radius: 8px; padding: 5px 7px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.power-box b { display: block; font-family: var(--serif); font-size: 16px; font-variant-numeric: tabular-nums; }
+.power-box .verdict { display: grid; place-items: center; font-weight: 900; text-transform: uppercase; font-size: 11px; letter-spacing: .03em; text-align: center; min-width: 74px; }
+.verdict.d-easy { background: var(--green); color: #fff; }
+.verdict.d-ok { background: var(--ochre); }
+.verdict.d-hard { background: var(--red); color: #fff; }
+.verdict.d-vhard { background: var(--ink); color: var(--paper); }

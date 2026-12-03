@@ -138,3 +138,24 @@ test('curva de dificuldade: chefe final pede nível máximo com equipamento', ()
   const naked = ['ze_gibao', 'toinha', 'benedita', 'tonho'].map(k => ({ hero_key: k, level: 1 }));
   assert.equal(simulate(buildParty(naked), buildEnemies(stageInfo(MAX_STAGE).enemies), 1).win, false);
 });
+
+test('tabela de poder recomendado está atualizada com o balanceamento', async () => {
+  const { buildTable } = await import('../scripts/gen-power-table.mjs');
+  const { POWER_TABLE } = await import('../src/game/power-table.js');
+  assert.deepEqual(buildTable(), POWER_TABLE, 'rode: node scripts/gen-power-table.mjs');
+});
+
+test('estágio mostra poder recomendado e chance de vitória da party', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  await api('POST', '/api/register', { username: 'poder', password: 'senhaforte1' });
+  let r = await api('GET', '/api/stage?n=1');
+  assert.ok(r.body.recPower > 0);
+  assert.ok(r.body.winChance >= 0.5, 'party inicial deve ter boa chance no estágio 1');
+  r = await api('GET', '/api/stage?n=30');
+  assert.equal(r.body.winChance, 0);
+  r = await api('GET', '/api/dungeon/check?id=gruta&floor=1');
+  assert.ok(r.body.recPower > 0);
+  r = await api('GET', '/api/state');
+  assert.ok(r.body.heroes.every(h => h.power > 0));
+});

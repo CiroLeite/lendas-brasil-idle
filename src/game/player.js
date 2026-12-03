@@ -42,12 +42,14 @@ export function heroFull(h, items, album) {
 
 export function publicHero(h, items, album) {
   const d = HEROES[h.hero_key];
+  const stats = heroFull(h, items, album);
   return {
     key: h.hero_key, name: d.name, short: d.short, cls: d.cls, clsName: CLASSES[d.cls].name, role: CLASSES[d.cls].role,
     el: d.el, rarity: d.rarity, level: h.level, xp: h.xp, xpNext: xpToNext(h.level),
     maxLevel: RARITY_MAX_LEVEL[d.rarity], dupes: h.dupes,
     base: heroStats(h.hero_key, h.level),
-    stats: heroFull(h, items, album),
+    stats,
+    power: powerOf(stats),
   };
 }
 

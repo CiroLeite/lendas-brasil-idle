@@ -44,6 +44,34 @@ function itemTitle(it) {
   return it.kind === 'patua' ? `Patuá ${it.setName} · encaixe ${it.slot}` : it.name;
 }
 function heroName(key) { return S.catalog.heroes[key]?.short || key; }
+const fmtK = n => n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}k` : String(n);
+
+// Comparação de poder (estimativa rápida) e veredito pela chance simulada no servidor (mais precisa).
+function byPower(rec) {
+  const r = S.state.power / rec;
+  if (r >= 1.15) return { label: 'Fácil', cls: 'd-easy' };
+  if (r >= 0.95) return { label: 'Possível', cls: 'd-ok' };
+  if (r >= 0.8) return { label: 'Difícil', cls: 'd-hard' };
+  return { label: 'Muito difícil', cls: 'd-vhard' };
+}
+function byChance(c) {
+  if (c >= 0.9) return { label: 'Fácil', cls: 'd-easy' };
+  if (c >= 0.6) return { label: 'Possível', cls: 'd-ok' };
+  if (c >= 0.25) return { label: 'Difícil', cls: 'd-hard' };
+  return { label: 'Muito difícil', cls: 'd-vhard' };
+}
+function powerBox(rec, chance) {
+  const v = chance == null ? byPower(rec) : byChance(chance);
+  return h('div', { class: 'power-box' },
+    h('div', {}, h('span', { class: 'muted' }, 'Recomendado'), h('b', {}, fmt(rec))),
+    h('div', {}, h('span', { class: 'muted' }, 'Seu time'), h('b', {}, fmt(S.state.power))),
+    h('div', {}, h('span', { class: 'muted' }, 'Vitória'), h('b', {}, chance == null ? '…' : pct(chance))),
+    h('div', { class: `verdict ${v.cls}` }, v.label));
+}
+function teamPower() {
+  return h('div', { class: 'team-power' }, h('span', {}, 'Poder do time'), h('b', {}, fmt(S.state.power)),
+    h('small', { class: 'muted' }, 'Verde: fácil · amarelo: possível · vermelho: difícil'));
+}
 
 let toastTimer;
 function toast(msg) {
@@ -213,7 +241,7 @@ function viewBase(main) {
         const hero = partyHeroes[i];
         if (!hero) return h('div', { class: 'slot' }, h('div', { class: 'slot empty' }, '+'));
         return h('button', { class: 'slot plain', onclick: () => go('herois', { heroDetail: hero.key }) }, token(hero.cls, hero.el, hero.rarity, 64),
-          h('div', { class: 'lv' }, `Nv ${hero.level}`), h('div', {}, hero.short));
+          h('div', { class: 'lv' }, `Nv ${hero.level}`), h('div', {}, hero.short), h('div', { class: 'pw' }, `⚔ ${fmt(hero.power)}`));
       })),
       h('button', { class: 'btn ghost small', onclick: () => go('herois', { partyEdit: [...st.party] }) }, 'Trocar party')),
     h('section', { class: 'card' },
@@ -242,6 +270,7 @@ function openStage(n) {
 
 function viewCampanha(main) {
   main.append(segmented([['campanha', 'Campanha'], ['masmorras', 'Masmorras']], S.campView, k => { S.campView = k; render(); }));
+  main.append(teamPower());
   if (S.campView === 'masmorras') return viewMasmorras(main);
   const st = S.state;
   for (const m of S.catalog.maps) {
@@ -249,9 +278,11 @@ function viewCampanha(main) {
       h('h2', {}, m.name),
       h('div', { class: 'stage-grid' }, Array.from({ length: m.to - m.from + 1 }, (_, i) => {
         const n = m.from + i;
+        const rec = S.catalog.power.stages[n];
         const cls = ['stage', n % 10 === 0 && 'boss', n <= st.stageMax && 'done', n === st.stageMax + 1 && 'next',
-          n > st.stageMax + 1 && 'lock', n === st.farmStage && st.stageMax && 'farm', n === S.selStage && 'sel'].filter(Boolean).join(' ');
-        return h('button', { class: cls, disabled: n > st.stageMax + 1, onclick: () => openStage(n), 'aria-label': `Estágio ${n}` }, n);
+          n > st.stageMax + 1 && 'lock', n === st.farmStage && st.stageMax && 'farm', n === S.selStage && 'sel', byPower(rec).cls].filter(Boolean).join(' ');
+        return h('button', { class: cls, disabled: n > st.stageMax + 1, onclick: () => openStage(n), 'aria-label': `Estágio ${n}, poder recomendado ${rec}` },
+          h('span', {}, n), h('small', {}, fmtK(rec)));
       })),
       S.selStage >= m.from && S.selStage <= m.to ? stagePanel() : null));
   }
@@ -266,6 +297,7 @@ function stagePanel() {
     h('div', { class: 'row spread' }, h('h3', {}, `${info?.boss ? 'Chefe · ' : ''}Estágio ${n}`), info ? h('span', { class: 'muted' }, `${fmt(info.rate.gold)} ouro/min`) : null),
     info ? h('div', { class: 'enemy-list' }, info.enemies.map(e =>
       h('div', { class: 'e' }, h('span', { class: 'token', html: enemySvg(e.el, e.boss, 30) }), e.name, ' ', elTag(e.el)))) : h('p', { class: 'muted' }, 'Carregando…'),
+    info ? powerBox(info.recPower, info.winChance) : powerBox(S.catalog.power.stages[n], null),
     info && n > st.stageMax ? h('p', { class: 'muted' }, `Primeira vitória: ${fmt(info.firstClear.gold)} ouro e ${info.firstClear.patacas} patacas${n % 3 === 0 ? ' + equipamento' : ''}${info.boss ? ' + Pedra de Proteção + figurinha do chefe' : ''}.`) : null,
     h('div', { class: 'row' },
       h('button', { class: 'btn red grow', onclick: () => fight(n) }, 'Lutar'),
@@ -308,7 +340,9 @@ function viewMasmorras(main) {
       const w = d.drops[f - 1];
       card.append(
         h('div', { class: 'floors' }, Array.from({ length: d.floors }, (_, i) => i + 1).map(n =>
-          h('button', { class: `chip ${n === f ? 'on' : ''}`, disabled: n > best + 1, onclick: e => { e.stopPropagation(); S.dungeon.floor = n; render(); } }, `A${n}`))),
+          h('button', { class: `chip floor ${byPower(S.catalog.power.dungeons[id][n]).cls} ${n === f ? 'on' : ''}`, disabled: n > best + 1, onclick: e => { e.stopPropagation(); S.dungeon.floor = n; render(); } },
+            `A${n}`, h('small', {}, fmtK(S.catalog.power.dungeons[id][n]))))),
+        dungeonPower(id, f),
         h('p', { class: 'muted' }, `Chance de raridade no andar ${f}: ` + w.map((x, i) => x ? `${['Comum', 'Bom', 'Raro', 'Épico', 'Lendário'][i]} ${x}%` : null).filter(Boolean).join(' · ')),
         h('div', { class: 'row' },
           h('span', { class: 'muted' }, 'Repetir:'),
@@ -318,6 +352,20 @@ function viewMasmorras(main) {
     }
     main.append(card);
   }
+}
+
+const checks = {};
+function dungeonPower(id, f) {
+  const key = `${id}:${f}:${S.fetchedAt}`;
+  const box = h('div', {}, powerBox(S.catalog.power.dungeons[id][f], checks[key]?.winChance ?? null));
+  if (!checks[key]) {
+    checks[key] = { pending: true };
+    api('GET', `/api/dungeon/check?id=${id}&floor=${f}`).then(r => {
+      checks[key] = r;
+      if (S.tab === 'campanha' && S.campView === 'masmorras' && S.dungeon.id === id && S.dungeon.floor === f) render();
+    }).catch(() => { delete checks[key]; });
+  }
+  return box;
 }
 
 function runDungeon(id, floor, runs) {
@@ -439,7 +487,7 @@ function viewHerois(main) {
       inParty ? h('span', { class: 'pill' }, 'Na party') : null,
       token(hero.cls, hero.el, hero.rarity, 72),
       h('div', { class: 'info' },
-        h('div', { class: 'name' }, hero.name),
+        h('div', { class: 'row spread' }, h('div', { class: 'name' }, hero.name), h('span', { class: 'pw big' }, `⚔ ${fmt(hero.power)}`)),
         h('div', { class: 'row' }, stars(hero.rarity), elTag(hero.el), h('span', { class: 'muted' }, `${hero.clsName} · ${hero.role}`)),
         h('div', { class: 'row muted' }, h('span', {}, `Nv ${hero.level}/${hero.maxLevel}`), h('div', { class: 'grow' }, bar(hero.level >= hero.maxLevel ? 100 : (hero.xp / hero.xpNext) * 100, 'xp'))),
         statGrid(hero.stats),
@@ -478,7 +526,8 @@ function viewHeroDetail(main) {
     h('section', { class: 'card' },
       h('div', { class: 'row' }, token(hero.cls, hero.el, hero.rarity, 84),
         h('div', { class: 'grow' }, h('h2', {}, hero.name), h('div', { class: 'row' }, stars(hero.rarity), elTag(hero.el)),
-          h('div', { class: 'muted' }, `${hero.clsName} · ${hero.role} · Nv ${hero.level}/${hero.maxLevel}`))),
+          h('div', { class: 'muted' }, `${hero.clsName} · ${hero.role} · Nv ${hero.level}/${hero.maxLevel}`),
+          h('div', { class: 'pw big' }, `Poder ⚔ ${fmt(hero.power)}`))),
       h('p', { class: 'muted' }, S.catalog.heroes[hero.key].bio),
       statGrid(hero.stats, hero.base),
       hero.stats.sets.length ? h('p', {}, h('b', {}, 'Conjuntos ativos: '), hero.stats.sets.map(s => S.catalog.sets[s].name).join(', ')) : null,
