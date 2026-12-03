@@ -36,6 +36,7 @@ createServer(async (req, res) => {
       INSERT INTO stickers (user_id, sticker_key, count) VALUES (1, 'cascavel', 2), (1, 'calango', 1), (1, 'cabra_cabriola', 1);`);
     res.writeHead(200); res.end('ok'); return;
   }
+  if (req.url === '/__dev/admin') { env.DB.raw.exec('UPDATE users SET is_admin = 1 WHERE id = 1'); res.writeHead(200); res.end('ok'); return; }
   const r = await worker.fetch(request, env);
   const headers = Object.fromEntries(r.headers);
   if (r.headers.getSetCookie) headers['set-cookie'] = r.headers.getSetCookie();

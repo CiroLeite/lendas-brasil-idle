@@ -286,3 +286,10 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .verdict.d-ok { background: var(--ochre); }
 .verdict.d-hard { background: var(--red); color: #fff; }
 .verdict.d-vhard { background: var(--ink); color: var(--paper); }
+
+/* ---------- Painel ADM ---------- */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.field select { width: 100%; padding: 11px 8px; font: inherit; font-size: 15px; background: #fffaf0; border: 2.5px solid var(--ink); border-radius: 8px; color: var(--ink); }
+.admin-table { display: grid; gap: 6px; }
+.admin-row { text-align: left; display: flex; flex-direction: column; border-bottom: 1px dashed var(--ink-2); padding: 6px 0; }
+.log { margin: 4px 0; font-size: 12px; }

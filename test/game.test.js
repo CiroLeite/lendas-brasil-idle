@@ -159,3 +159,34 @@ test('estágio mostra poder recomendado e chance de vitória da party', async ()
   r = await api('GET', '/api/state');
   assert.ok(r.body.heroes.every(h => h.power > 0));
 });
+
+test('ADM: só conta marcada usa as ferramentas, e tudo fica registrado', async () => {
+  const env = { DB: createDb() };
+  const adm = client(env);
+  const outro = client(env);
+  await adm('POST', '/api/register', { username: 'chefe', password: 'senhaforte1' });
+  await outro('POST', '/api/register', { username: 'jogador', password: 'senhaforte1' });
+  let r = await adm('POST', '/api/admin/grant', { username: 'chefe', gold: 1000 });
+  assert.equal(r.status, 403, 'sem marca de ADM é recusado');
+  r = await outro('GET', '/api/admin/players');
+  assert.equal(r.status, 403);
+  env.DB.raw.exec("UPDATE users SET is_admin = 1 WHERE username = 'chefe'");
+  r = await adm('POST', '/api/admin/grant', { username: 'chefe', gold: 1000, patacas: 500, minerio: 20 });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.state.patacas, 2000);
+  assert.equal(r.body.state.user.admin, true);
+  r = await adm('POST', '/api/admin/grant', { username: 'chefe', gold: -5 });
+  assert.equal(r.status, 400, 'não aceita negativo');
+  r = await adm('POST', '/api/admin/hero-level', { username: 'jogador', hero: 'all', level: 99 });
+  assert.equal(r.status, 400);
+  r = await adm('POST', '/api/admin/hero-level', { username: 'jogador', hero: 'all', level: 25 });
+  assert.equal(r.status, 200);
+  r = await outro('GET', '/api/state');
+  assert.ok(r.body.heroes.every(h => h.level === 25));
+  assert.equal(r.body.user.admin, false);
+  r = await outro('POST', '/api/admin/hero-level', { username: 'jogador', hero: 'all', level: 30 });
+  assert.equal(r.status, 403, 'jogador comum não consegue se dar nível');
+  r = await adm('GET', '/api/admin/players');
+  assert.equal(r.body.players.length, 2);
+  assert.equal(r.body.log.length, 2);
+});

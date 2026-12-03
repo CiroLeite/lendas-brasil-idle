@@ -179,7 +179,7 @@ function render() {
   const st = S.state;
   const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
   const main = h('main');
-  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar })[S.tab](main);
+  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdmin })[S.tab](main);
   app.replaceChildren(
     h('header', { class: 'topbar' },
       h('div', { class: 'brand' }, 'Lendas do Brasil', h('small', {}, st.user.name)),
@@ -257,6 +257,7 @@ function viewBase(main) {
     st.stageMax < st.maxStage ? h('section', { class: 'card row' },
       h('div', { class: 'grow' }, h('h3', {}, `Próximo: estágio ${st.stageMax + 1}`), h('span', { class: 'muted' }, 'Avançar libera ganhos maiores.')),
       h('button', { class: 'btn', onclick: () => openStage(st.stageMax + 1) }, 'Ir')) : null,
+    st.user.admin ? h('button', { class: 'btn ghost block', onclick: () => go('admin') }, 'Painel ADM') : null,
     h('p', { class: 'center' }, h('button', { class: 'switch-link', onclick: () => act(async () => { await api('POST', '/api/logout'); renderLogin(); }) }, 'Sair da conta')),
   );
   tick();
@@ -687,6 +688,68 @@ function viewAlbum(main) {
         }) }, 'Colar') : null);
     }))),
     h('p', { class: 'muted' }, 'Figurinhas caem dos inimigos na campanha e enquanto a party farma. As dos chefes vêm na primeira vitória contra eles. Cópias extras podem ser encaixadas em equipamentos.'));
+}
+
+// ---------- Painel ADM (o servidor confere a permissão em cada pedido) ----------
+const adminData = { players: null, log: [], target: null };
+function loadAdmin() {
+  return api('GET', '/api/admin/players').then(r => { adminData.players = r.players; adminData.log = r.log; if (S.tab === 'admin') render(); })
+    .catch(e => toast(e.message));
+}
+function viewAdmin(main) {
+  const st = S.state;
+  if (!adminData.target) adminData.target = st.user.name;
+  if (!adminData.players) loadAdmin();
+  const target = h('input', { value: adminData.target, maxlength: 20, oninput: e => { adminData.target = e.target.value.trim(); } });
+  const num = (name, label) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, type: 'number', min: 0, max: 10000000, inputmode: 'numeric', placeholder: '0' }));
+  const grantForm = h('form', { class: 'card', onsubmit: e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const body = { username: adminData.target };
+    for (const k of ['gold', 'patacas', 'minerio', 'protecao']) { const v = parseInt(f.get(k) || '0', 10); if (v) body[k] = v; }
+    act(async () => {
+      const r = await api('POST', '/api/admin/grant', body);
+      if (r.state) setState(r.state);
+      toast(`Adicionado para ${r.target}.`); e.target.reset(); loadAdmin(); render();
+    });
+  } },
+    h('h3', {}, 'Adicionar recursos'),
+    h('div', { class: 'grid2' }, num('gold', 'Ouro'), num('patacas', 'Patacas'), num('minerio', 'Minério'), num('protecao', 'Pedra de Proteção')),
+    h('button', { class: 'btn red block', type: 'submit' }, 'Adicionar'));
+  const heroSel = h('select', { name: 'hero' }, h('option', { value: 'all' }, 'Todos os heróis'),
+    Object.entries(S.catalog.heroes).map(([k, d]) => h('option', { value: k }, d.name)));
+  const levelForm = h('form', { class: 'card', onsubmit: e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    act(async () => {
+      const r = await api('POST', '/api/admin/hero-level', { username: adminData.target, hero: f.get('hero'), level: parseInt(f.get('level'), 10) });
+      if (r.state) setState(r.state);
+      toast(`${r.changed.length} herói(s) de ${r.target} ajustados.`); loadAdmin(); render();
+    });
+  } },
+    h('h3', {}, 'Nível dos heróis (sem custo)'),
+    h('p', { class: 'muted' }, 'Respeita o máximo de cada raridade (3★ 30, 4★ 35, 5★ 40). Também dá para baixar.'),
+    h('div', { class: 'grid2' },
+      h('label', { class: 'field' }, h('span', {}, 'Herói'), heroSel),
+      h('label', { class: 'field' }, h('span', {}, 'Nível'), h('input', { name: 'level', type: 'number', min: 1, max: 40, value: 30, required: true }))),
+    h('button', { class: 'btn red block', type: 'submit' }, 'Aplicar'));
+  main.append(
+    h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'),
+    h('h2', { class: 'title' }, 'Painel ADM'),
+    h('p', { class: 'muted' }, 'Ferramentas de teste. Cada ação fica registrada no histórico abaixo.'),
+    h('section', { class: 'card' }, h('label', { class: 'field' }, h('span', {}, 'Jogador alvo'), target),
+      h('button', { class: 'btn ghost small', onclick: () => { adminData.target = st.user.name; render(); } }, 'Usar minha conta')),
+    grantForm, levelForm,
+    h('section', { class: 'card' }, h('h3', {}, 'Jogadores'),
+      adminData.players ? h('div', { class: 'admin-table' }, adminData.players.map(p => h('button', { class: 'plain admin-row', onclick: () => { adminData.target = p.username; render(); window.scrollTo(0, 0); } },
+        h('b', {}, p.username, p.is_admin ? ' (ADM)' : ''),
+        h('span', { class: 'muted' }, `Estágio ${p.stage_max} · ${fmt(p.gold)} ouro · ${fmt(p.patacas)} patacas · ${p.heroes} heróis · ${p.total_pulls} invocações`))))
+        : h('p', { class: 'muted' }, 'Carregando…')),
+    h('section', { class: 'card' }, h('h3', {}, 'Histórico de ADM'),
+      adminData.log.length ? adminData.log.map(l => h('p', { class: 'muted log' },
+        `${new Date(l.at).toLocaleString('pt-BR')} · ${l.admin} → ${l.target}: `,
+        l.action === 'grant' ? Object.entries(l.detail).map(([k, v]) => `+${fmt(v)} ${k}`).join(', ') : `nível ${l.detail.map(d => `${heroName(d.hero)} ${d.from}→${d.to}`).join(', ')}`))
+        : h('p', { class: 'muted' }, 'Nada ainda.')));
 }
 
 // ---------- Invocação ----------

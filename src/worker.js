@@ -5,7 +5,7 @@ import {
 } from './auth.js';
 import {
   HEROES, CLASSES, ELEMENTS, MAPS, MAX_STAGE, RATES, PITY_5, NOVATO_LIMIT, NOVATO_COST, SUMMON_COST, SUMMON10_COST,
-  STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, stageInfo, dungeonEnemies,
+  STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, RARITY_MAX_LEVEL, stageInfo, dungeonEnemies,
 } from './game/data.js';
 import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
@@ -91,6 +91,27 @@ async function requireUser(request, env) {
   if (!user) throw new HttpError(401, 'Faça login.');
   return user;
 }
+
+// Ferramentas de ADM: o servidor confere no banco a cada pedido; o cliente nunca decide isso.
+async function requireAdmin(request, env) {
+  const user = await requireUser(request, env);
+  if (!user.is_admin) throw new HttpError(403, 'Só para ADM.');
+  return user;
+}
+
+async function adminTarget(db, username) {
+  if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,20}$/.test(username)) throw new HttpError(400, 'Nome de jogador inválido.');
+  const u = await db.prepare('SELECT id, username FROM users WHERE username = ?').bind(username).first();
+  if (!u) throw new HttpError(404, 'Jogador não encontrado.');
+  return u;
+}
+
+function adminLog(db, admin, target, action, detail, p) {
+  return db.prepare(`INSERT INTO admin_log (admin_id, target_id, action, detail, at) SELECT ?, ?, ?, ?, ? WHERE ${GUARD}`)
+    .bind(admin.id, target.id, action, JSON.stringify(detail), Date.now(), target.id, p.version);
+}
+
+const ADMIN_MAX = 10000000;
 
 function parseItem(row) { return { ...row, subs: JSON.parse(row.subs) }; }
 
@@ -232,7 +253,7 @@ function stateView(ctx, user, now) {
   const partyHeroes = p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean);
   const en = currentEnergy(p, now);
   return {
-    user: { name: user.username },
+    user: { name: user.username, admin: !!user.is_admin },
     now,
     gold: p.gold, patacas: p.patacas, minerio: p.minerio, protecao: p.protecao,
     energy: en.energy, energyMax: ENERGY_MAX, energyNextMs: en.energy >= ENERGY_MAX ? 0 : ENERGY_REGEN_MS - (now - en.energy_at),
@@ -617,6 +638,59 @@ const ROUTES = {
     ctx.p.gold += gold;
     await commit(db, ctx.p, stmts);
     return json({ gold, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
+  },
+
+  async 'GET /api/admin/players'(request, env) {
+    await requireAdmin(request, env);
+    const { results } = await env.DB.prepare(
+      `SELECT u.username, u.is_admin, u.created_at, p.stage_max, p.gold, p.patacas, p.total_pulls,
+        (SELECT COUNT(*) FROM heroes h WHERE h.user_id = u.id) AS heroes
+       FROM users u JOIN players p ON p.user_id = u.id ORDER BY u.created_at DESC LIMIT 100`).all();
+    const log = await env.DB.prepare(
+      `SELECT l.action, l.detail, l.at, a.username AS admin, t.username AS target FROM admin_log l
+       JOIN users a ON a.id = l.admin_id JOIN users t ON t.id = l.target_id ORDER BY l.at DESC LIMIT 20`).all();
+    return json({ players: results, log: log.results.map(r => ({ ...r, detail: JSON.parse(r.detail) })) });
+  },
+
+  async 'POST /api/admin/grant'(request, env) {
+    const admin = await requireAdmin(request, env);
+    const db = env.DB;
+    const body = await readBody(request);
+    const target = await adminTarget(db, body.username);
+    const grant = {};
+    for (const k of ['gold', 'patacas', 'minerio', 'protecao']) {
+      const v = body[k] ?? 0;
+      if (!Number.isInteger(v) || v < 0 || v > ADMIN_MAX) throw new HttpError(400, `Valor inválido para ${k} (0 a ${ADMIN_MAX}).`);
+      if (v) grant[k] = v;
+    }
+    if (!Object.keys(grant).length) throw new HttpError(400, 'Informe pelo menos um valor.');
+    const ctx = await loadPlayer(db, target.id);
+    for (const [k, v] of Object.entries(grant)) ctx.p[k] += v;
+    await commit(db, ctx.p, [adminLog(db, admin, target, 'grant', grant, ctx.p)]);
+    const me = target.id === admin.id ? stateView(await loadPlayer(db, admin.id), admin, Date.now()) : null;
+    return json({ ok: true, grant, target: target.username, state: me });
+  },
+
+  async 'POST /api/admin/hero-level'(request, env) {
+    const admin = await requireAdmin(request, env);
+    const db = env.DB;
+    const { username, hero, level } = await readBody(request);
+    const target = await adminTarget(db, username);
+    const ctx = await loadPlayer(db, target.id);
+    const list = hero === 'all' ? ctx.heroes : ctx.heroes.filter(h => h.hero_key === hero);
+    if (!list.length) throw new HttpError(400, 'Esse jogador não tem esse herói.');
+    if (!Number.isInteger(level) || level < 1 || level > 40) throw new HttpError(400, 'Nível de 1 a 40.');
+    const changed = [];
+    const stmts = list.map(h => {
+      const lv = Math.min(level, RARITY_MAX_LEVEL[HEROES[h.hero_key].rarity]);
+      changed.push({ hero: h.hero_key, from: h.level, to: lv });
+      return db.prepare(`UPDATE heroes SET level = ?, xp = 0 WHERE user_id = ? AND hero_key = ? AND ${GUARD}`)
+        .bind(lv, target.id, h.hero_key, target.id, ctx.p.version);
+    });
+    stmts.push(adminLog(db, admin, target, 'hero-level', changed, ctx.p));
+    await commit(db, ctx.p, stmts);
+    const me = target.id === admin.id ? stateView(await loadPlayer(db, admin.id), admin, Date.now()) : null;
+    return json({ ok: true, changed, target: target.username, state: me });
   },
 
   async 'POST /api/summon'(request, env) {
