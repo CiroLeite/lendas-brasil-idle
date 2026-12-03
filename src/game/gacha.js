@@ -1,0 +1,46 @@
+// Gacha justo: chances públicas, pity de 5★ que não zera entre banners,
+// banner de novato com 5★ garantido nas primeiras 30, e 10x garante pelo menos um 4★.
+import { HEROES, RATES, PITY_5, NOVATO_LIMIT } from './data.js';
+
+export function secureRandom() {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] / 4294967296;
+}
+
+function pickHeroOfRarity(rarity, rand) {
+  const pool = Object.keys(HEROES).filter(k => HEROES[k].rarity === rarity);
+  return pool[Math.floor(rand() * pool.length)];
+}
+
+/**
+ * state: { pity5, novato_pulls, novato_got5 }  (alterado no lugar)
+ * banner: 'padrao' | 'novato'
+ */
+export function rollMany(state, banner, count, rand = secureRandom) {
+  const results = [];
+  for (let i = 0; i < count; i++) {
+    state.pity5++;
+    let rarity;
+    const r = rand();
+    if (state.pity5 >= PITY_5) rarity = 5;
+    else if (r < RATES[5]) rarity = 5;
+    else if (r < RATES[5] + RATES[4]) rarity = 4;
+    else rarity = 3;
+
+    if (banner === 'novato') {
+      state.novato_pulls++;
+      if (!state.novato_got5 && state.novato_pulls >= NOVATO_LIMIT) rarity = 5;
+    }
+    // 10x: a última garante 4★ ou mais se nenhuma veio
+    if (count === 10 && i === 9 && results.every(x => x.rarity === 3) && rarity === 3) rarity = 4;
+
+    const pityAt = state.pity5;
+    if (rarity === 5) {
+      state.pity5 = 0;
+      if (banner === 'novato') state.novato_got5 = 1;
+    }
+    results.push({ hero_key: pickHeroOfRarity(rarity, rand), rarity, pity_at: pityAt });
+  }
+  return results;
+}

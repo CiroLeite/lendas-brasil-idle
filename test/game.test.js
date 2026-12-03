@@ -1,0 +1,137 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../src/worker.js';
+import { createDb } from './d1-shim.js';
+import { rollMany } from '../src/game/gacha.js';
+import { simulate, buildParty, buildEnemies } from '../src/game/combat.js';
+import { stageInfo, MAX_STAGE } from '../src/game/data.js';
+
+const ORIGIN = 'https://jogo.test';
+
+function client(env) {
+  let cookie = '';
+  return async function call(method, path, body, headers = {}) {
+    const req = new Request(ORIGIN + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: cookie, ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const res = await worker.fetch(req, env);
+    const set = res.headers.get('Set-Cookie');
+    if (set) cookie = set.split(';')[0];
+    return { status: res.status, body: await res.json() };
+  };
+}
+
+test('cadastro, login e estado inicial', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  let r = await api('POST', '/api/register', { username: 'tester', password: 'senhaforte1' });
+  assert.equal(r.status, 201);
+  r = await api('GET', '/api/state');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.heroes.length, 3);
+  assert.equal(r.body.patacas, 1500);
+  // senha nunca volta para o cliente
+  assert.ok(!JSON.stringify(r.body).includes('pass'));
+
+  const other = client(env);
+  r = await other('POST', '/api/login', { username: 'tester', password: 'errada123' });
+  assert.equal(r.status, 401);
+  r = await other('POST', '/api/login', { username: 'TESTER', password: 'senhaforte1' });
+  assert.equal(r.status, 200);
+  r = await other('POST', '/api/register', { username: 'tester', password: 'senhaforte1' });
+  assert.equal(r.status, 409);
+});
+
+test('sem login não acessa nada', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  const r = await api('GET', '/api/state');
+  assert.equal(r.status, 401);
+});
+
+test('bloqueia pedido de outro site (CSRF)', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  await api('POST', '/api/register', { username: 'csrf', password: 'senhaforte1' });
+  const r = await api('POST', '/api/summon', { banner: 'padrao', count: 1 }, { Origin: 'https://malvado.com' });
+  assert.equal(r.status, 403);
+});
+
+test('luta, avanço e idle calculados no servidor', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  await api('POST', '/api/register', { username: 'lutador', password: 'senhaforte1' });
+  // não pode pular estágio
+  let r = await api('POST', '/api/fight', { stage: 5 });
+  assert.equal(r.status, 400);
+  r = await api('POST', '/api/fight', { stage: 1 });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.win, true, 'party inicial deve vencer o estágio 1');
+  assert.equal(r.body.state.stageMax, 1);
+  assert.ok(r.body.log.length > 0);
+  // cooldown entre lutas
+  r = await api('POST', '/api/fight', { stage: 2 });
+  assert.equal(r.status, 429);
+
+  // simula 20 horas fora: deve render só 12 h
+  env.DB.raw.exec(`UPDATE players SET last_claim = last_claim - ${20 * 3600000}`);
+  r = await api('GET', '/api/state');
+  assert.equal(r.body.idle.minutes, 720);
+  r = await api('POST', '/api/claim');
+  assert.equal(r.status, 200);
+  assert.ok(r.body.levelUps.length > 0, 'party deve subir de nível');
+  r = await api('POST', '/api/claim');
+  assert.equal(r.status, 400, 'não coleta duas vezes');
+});
+
+test('invocação cobra, respeita saldo e registra', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  await api('POST', '/api/register', { username: 'invocador', password: 'senhaforte1' });
+  let r = await api('POST', '/api/summon', { banner: 'novato', count: 10 });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.results.length, 10);
+  assert.ok(r.body.results.some(x => x.rarity >= 4), '10x garante 4★+');
+  assert.equal(r.body.state.patacas, 1000);
+  r = await api('POST', '/api/summon', { banner: 'padrao', count: 10 });
+  assert.equal(r.body.state.patacas, 100);
+  r = await api('POST', '/api/summon', { banner: 'padrao', count: 10 });
+  assert.equal(r.status, 400);
+  const logs = env.DB.raw.prepare('SELECT COUNT(*) c FROM summon_log').get();
+  assert.equal(logs.c, 20);
+  // party com herói que não tem
+  r = await api('POST', '/api/party', { party: ['inexistente'] });
+  assert.equal(r.status, 400);
+});
+
+test('pity: 5★ garantido até a 70ª', () => {
+  const state = { pity5: 0, novato_pulls: 0, novato_got5: 0 };
+  const res = rollMany(state, 'padrao', 70, () => 0.99); // azar máximo
+  assert.equal(res[69].rarity, 5);
+  assert.ok(res.slice(0, 69).every(r => r.rarity === 3));
+});
+
+test('novato: 5★ garantido até a 30ª', () => {
+  const state = { pity5: 0, novato_pulls: 0, novato_got5: 0 };
+  const res = rollMany(state, 'novato', 30, () => 0.99);
+  assert.equal(res[29].rarity, 5);
+});
+
+test('combate é determinístico pela semente e termina', () => {
+  const party = [{ hero_key: 'ze_gibao', level: 10 }, { hero_key: 'toinha', level: 10 }, { hero_key: 'benedita', level: 10 }, { hero_key: 'ventania', level: 10 }];
+  for (const n of [1, 10, 20, 30]) {
+    const a = simulate(buildParty(party), buildEnemies(stageInfo(n).enemies), 42);
+    const b = simulate(buildParty(party), buildEnemies(stageInfo(n).enemies), 42);
+    assert.deepEqual(a, b);
+  }
+});
+
+test('curva de dificuldade: party nível máximo vence o último chefe, nível 1 não', () => {
+  const lvl = l => [{ hero_key: 'ze_gibao', level: l }, { hero_key: 'toinha', level: l }, { hero_key: 'benedita', level: l }, { hero_key: 'tonho', level: l }];
+  let wins = 0;
+  for (let s = 1; s <= 20; s++) if (simulate(buildParty(lvl(30)), buildEnemies(stageInfo(MAX_STAGE).enemies), s).win) wins++;
+  assert.ok(wins >= 10, `nível 30 deveria vencer o estágio 30 na maioria das vezes (venceu ${wins}/20)`);
+  assert.equal(simulate(buildParty(lvl(1)), buildEnemies(stageInfo(MAX_STAGE).enemies), 1).win, false);
+});
