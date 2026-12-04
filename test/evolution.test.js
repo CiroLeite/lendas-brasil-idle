@@ -31,9 +31,9 @@ test('evoluir: exige nível máximo, cobra Fitas e ouro, sobe estrela e nível m
   let r = await api('GET', '/api/state');
   let ze = zeOf(r);
   assert.equal(ze.stars, 3); assert.equal(ze.maxLevel, 30);
-  assert.deepEqual([ze.progress.evolve.fitas, ze.progress.evolve.gold], [30, 50000]);
+  assert.deepEqual([ze.progress.evolve.fitas, ze.progress.evolve.gold], [60, 100000]);
 
-  env.DB.raw.exec('UPDATE players SET gold = 100000, fitas = 100');
+  env.DB.raw.exec('UPDATE players SET gold = 200000, fitas = 100');
   r = await api('POST', '/api/hero/evolve', { hero: 'ze_gibao' });
   assert.equal(r.status, 400, 'sem nível máximo não evolui');
 
@@ -44,9 +44,9 @@ test('evoluir: exige nível máximo, cobra Fitas e ouro, sobe estrela e nível m
   ze = zeOf(r);
   assert.equal(ze.stars, 4); assert.equal(ze.maxLevel, 35); assert.equal(ze.level, 30, 'nível não se perde');
   assert.ok(ze.base.atk > before);
-  assert.equal(r.body.state.fitas, 70); assert.equal(r.body.state.gold, 50000);
+  assert.equal(r.body.state.fitas, 40); assert.equal(r.body.state.gold, 100000);
 
-  // 4★ → 5★ custa 90 Fitas: sem saldo, recusa e não muda nada
+  // 4★ → 5★ custa 200 Fitas: sem saldo, recusa e não muda nada
   env.DB.raw.exec("UPDATE heroes SET level = 35 WHERE hero_key = 'ze_gibao'");
   r = await api('POST', '/api/hero/evolve', { hero: 'ze_gibao' });
   assert.equal(r.status, 400);

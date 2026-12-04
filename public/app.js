@@ -1085,7 +1085,7 @@ function viewGuia(main) {
     h('section', { class: 'card' }, h('h3', {}, 'Recursos'),
       ...Object.values(G().resources).map(r => h('div', { class: 'res-entry' }, h('b', {}, r.name), h('p', {}, r.desc), h('small', { class: 'muted' }, `Onde conseguir: ${r.source}`)))),
     h('section', { class: 'card' }, h('h3', {}, 'Evolução de heróis'),
-      h('p', {}, 'Todo herói pode chegar a 6★, até os de 3★. Com o herói no nível máximo, gaste Fitas e ouro para ganhar uma estrela: os atributos sobem cerca de 15% e o nível máximo aumenta (3★ 30, 4★ 35, 5★ 40, 6★ 45). O nível atual não se perde.'),
+      h('p', {}, 'Todo herói pode chegar a 6★, até os de 3★. Com o herói no nível máximo, gaste Fitas e ouro para ganhar uma estrela: os atributos sobem cerca de 15% e o nível máximo aumenta (3★ 30, 4★ 35, 5★ 40, 6★ 45). O nível atual não se perde. A raridade natural continua valendo: um 5★ de nascença tem 16% a mais que um 3★ evoluído até 5★, e kits mais fortes.'),
       h('p', {}, 'Cópias repetidas da Invocação servem para Despertar o herói (até 5 níveis: +5% de vida, ataque e defesa por nível; no 3 a habilidade própria recarrega mais rápido; no 5 a luta começa com metade da Ginga) ou podem ser liberadas por Fitas.')),
     h('section', { class: 'card' }, h('h3', {}, 'Figurinhas'),
       h('p', {}, 'Cada inimigo e cada chefe tem uma figurinha. Colada no álbum, dá +1% de vida para todos os heróis, para sempre; cada página completa dá +3% de ataque. Cópias extras podem ser encaixadas no equipamento para um bônus maior. No álbum (Mochila → Álbum), toque numa figurinha para ver onde ela cai.')));

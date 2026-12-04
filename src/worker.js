@@ -644,7 +644,7 @@ const ROUTES = {
       drop.item(rollPatua(setKey, rollRarity(dungeonRarityWeights(floor))));
       drop.minerio(2 + floor);
       drop.gold(60 * floor);
-      drop.fitas(1 + Math.floor(floor / 2));
+      drop.fitas(floor >= 7 ? 2 : 1);
       if (secureRandom() < 0.03 + 0.005 * floor) drop.protecao(1);
       if (floor > (p.dungeon_max[id] || 0)) p.dungeon_max[id] = floor;
     }

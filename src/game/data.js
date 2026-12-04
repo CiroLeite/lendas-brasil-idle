@@ -47,7 +47,9 @@ export const STAR_MAX_LEVEL = { 3: 30, 4: 35, 5: 40, 6: 45 };
 export const MAX_STARS = 6;
 export const RARITY_MAX_LEVEL = { 3: 30, 4: 35, 5: 40 };
 // Evoluir de N para N+1 estrelas: herói no nível máximo + Fitas + ouro.
-export const EVOLVE_COST = { 3: { fitas: 30, gold: 50000 }, 4: { fitas: 90, gold: 250000 }, 5: { fitas: 300, gold: 1500000 } };
+export const EVOLVE_COST = { 3: { fitas: 60, gold: 100000 }, 4: { fitas: 200, gold: 600000 }, 5: { fitas: 600, gold: 3000000 } };
+// Raridade natural ainda conta depois de evoluir: +8% de atributos por estrela natural acima de 3.
+export const NATURAL_BONUS = 0.08;
 // Despertar: gasta 1 cópia do mesmo herói + ouro. 5 níveis.
 export const AWAKEN_MAX = 5;
 export const AWAKEN_STAT = 0.05; // +5% de vida, ataque e defesa por nível
@@ -155,7 +157,7 @@ export const STARTER_HEROES = ['ze_gibao', 'toinha', 'benedita'];
 export function heroStats(heroKey, level, stars = HEROES[heroKey].rarity, awaken = 0) {
   const h = HEROES[heroKey];
   const c = CLASSES[h.cls];
-  const r = STAR_MULT[stars] * (1 + AWAKEN_STAT * awaken);
+  const r = STAR_MULT[stars] * (1 + AWAKEN_STAT * awaken) * (1 + NATURAL_BONUS * (h.rarity - 3));
   const lv = 1 + 0.09 * (level - 1);
   return {
     hp:  Math.round(c.hp * r * lv),
@@ -235,7 +237,7 @@ export function regionOf(n) { return REGIONS.find(r => n >= r.from && n <= r.to)
 
 // Até o estágio 30 a curva é a do Sertão; depois cresce mais devagar,
 // calibrada para um time no máximo (nível, refino +20, patuás +12) vencer o estágio 70.
-export let LATE_GROWTH = 12.67; // quanto o estágio 70 é mais forte que o 30 (calibrado por scripts/calibrate.mjs)
+export let LATE_GROWTH = 13.66; // quanto o estágio 70 é mais forte que o 30 (calibrado por scripts/calibrate.mjs)
 export function _setLateGrowthForCalibration(v) { LATE_GROWTH = v; }
 export function stageScale(n) {
   if (n <= 30) return Math.pow(1 + 0.1 * (n - 1), 1.95);
@@ -280,7 +282,7 @@ export function stageInfo(n) {
     enemies,
     // ganhos por minuto quando a party farma aqui
     rate: {
-      gold: Math.round(12 * Math.pow(1.11, Math.min(n, 30) - 1) * Math.pow(1.05, late)),
+      gold: Math.round(12 * Math.pow(1.11, Math.min(n, 30) - 1) * Math.pow(1.035, late)),
       xp: Math.round(10 * Math.pow(1.12, Math.min(n, 30) - 1) * Math.pow(1.05, late)),
       minerio: +(0.15 + 0.02 * n).toFixed(2),
       fitas: +((1 + Math.floor(n / 10)) / 60).toFixed(4), // por minuto: 1 + estágio/10 por hora

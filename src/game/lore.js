@@ -89,6 +89,6 @@ export const RESOURCES = {
   patacas: { name: 'Patacas', desc: 'Moeda premium. Paga as invocações de heróis.', source: 'Primeira vitória em cada estágio (30; 300 nos chefes). No futuro também em missões diárias e pacotes.' },
   minerio: { name: 'Minério', desc: 'Material do ferreiro para refinar equipamentos.', source: 'A party farmando (mais em estágios altos), vitórias na campanha e masmorras.' },
   protecao: { name: 'Pedra de Proteção', desc: 'Usada no refino a partir do +11: se falhar, o equipamento não perde nível.', source: 'Primeira vitória contra cada chefe e, com 3% a 8% de chance, cada vitória em masmorra (mais nos andares altos).' },
-  fitas: { name: 'Fitas', desc: 'Fitinhas coloridas de promessa. Usadas para evoluir heróis: 30 para ir de 3★ a 4★, 90 de 4★ a 5★ e 300 de 5★ a 6★ (mais ouro).', source: 'O idle rende 1 por hora mais 1 a cada 10 estágios; cada vitória em masmorra dá de 1 a 6; liberar uma cópia repetida dá 5 (herói 3★), 15 (4★) ou 50 (5★).' },
+  fitas: { name: 'Fitas', desc: 'Fitinhas coloridas de promessa. Usadas para evoluir heróis: 60 para ir de 3★ a 4★, 200 de 4★ a 5★ e 600 de 5★ a 6★ (mais ouro).', source: 'O idle rende 1 por hora mais 1 a cada 10 estágios; cada vitória em masmorra dá 1 (2 a partir do andar 7); missões, Serra do Roncador e Chefe da Semana também dão; liberar uma cópia repetida dá 5 (herói 3★), 15 (4★) ou 50 (5★).' },
   energy: { name: 'Fôlego', desc: 'Gasto nas masmorras: 6 por luta, máximo de 60.', source: 'Volta sozinho: 1 a cada 5 minutos.' },
 };
