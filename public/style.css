@@ -396,3 +396,7 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .culture { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
 .culture-block ul { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.4; }
 .card p br + * { margin-top: 2px; }
+.tactics .tac-row { margin: 10px 0 4px; }
+.tactics .tac-row > b { display: block; margin-bottom: 6px; }
+.tactics .seg { margin-bottom: 4px; }
+.tactics p { font-size: 13px; margin: 4px 0 8px; }

@@ -324,3 +324,38 @@ test('Ravenna: 0,001% em sorteio próprio, fora do sorteio normal de 5★', asyn
     assert.notEqual(r.hero_key, 'ravenna');
   }
 });
+
+test('táticas: validação, salvas por jogador e usadas na luta', async () => {
+  const { createDb } = await import('./d1-shim.js');
+  const env = { DB: createDb() };
+  let cookie = '';
+  const api = async (method, path, body) => {
+    const res = await worker.fetch(new Request(ORIGIN + path, { method, headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+    const set = res.headers.get('Set-Cookie'); if (set) cookie = set.split(';')[0];
+    return { status: res.status, body: await res.json() };
+  };
+  await api('POST', '/api/register', { username: 'tatica', password: 'umaSenhaBoa9' });
+  let r = await api('GET', '/api/state');
+  assert.deepEqual(r.body.tactics, { target: 'fraco', ginga: 'logo', back: [] });
+  for (const bad of [{ target: 'x', ginga: 'logo', back: [] }, { target: 'forte', ginga: 'x', back: [] },
+    { target: 'forte', ginga: 'logo', back: ['ze_gibao', 'toinha', 'benedita'] }, { target: 'forte', ginga: 'logo', back: ['mc'] }])
+    assert.equal((await api('POST', '/api/tactics', bad)).status, 400);
+  r = await api('POST', '/api/tactics', { target: 'chefe', ginga: 'esperta', back: ['benedita'] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.state.tactics, { target: 'chefe', ginga: 'esperta', back: ['benedita'] });
+  r = await api('POST', '/api/fight', { stage: 1 });
+  assert.equal(r.status, 200);
+});
+
+test('retaguarda: quem fica atrás apanha menos', () => {
+  const party = back => ['ze_gibao', 'toinha', 'benedita', 'tonho'].map(k => ({ hero_key: k, level: 25, back: k === back }));
+  const hitsOn = back => {
+    let n = 0;
+    for (let s = 1; s <= 30; s++) {
+      const res = simulate(buildParty(party(back)), buildEnemies(stageInfo(28).enemies), s);
+      for (const e of res.log) if (e.a.startsWith('e')) n += e.hits.filter(x => x.t === 'h2').length;
+    }
+    return n;
+  };
+  assert.ok(hitsOn('benedita') < hitsOn(null));
+});

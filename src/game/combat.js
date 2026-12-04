@@ -24,6 +24,8 @@ export function buildParty(partyHeroes) {
     const def = HEROES[h.hero_key];
     const u = unit(`h${i}`, 'ally', def.name, def.el, s, def.cls, h.hero_key);
     u.awaken = h.awaken || 0;
+    u.back = !!h.back;                     // tática: na retaguarda, é menos atacado
+    u.tac = h.tac || {};                   // tática: alvo preferido e uso da Ginga
     if (u.awaken >= 5) u.ginga = 50; // despertar 5: começa com metade da Ginga
     return u;
   });
@@ -162,9 +164,16 @@ export function simulate(allies, enemies, seed) {
     if (att.side === 'enemy') {
       const taunter = foes.find(f => has(f, 'taunt'));
       if (taunter) return taunter;
-      return foes[Math.floor(R() * foes.length)];
+      // quem está na frente recebe mais golpes (peso 1) do que quem está atrás (peso 0,4)
+      const w = foes.map(f => (f.back ? 0.4 : 1));
+      let r = R() * w.reduce((s, x) => s + x, 0);
+      for (let i = 0; i < foes.length; i++) { r -= w[i]; if (r < 0) return foes[i]; }
+      return foes[foes.length - 1];
     }
-    // party foca o inimigo mais fraco
+    const t = att.tac?.target;
+    if (t === 'forte') return foes.reduce((a, b) => (a.hp > b.hp ? a : b));
+    if (t === 'chefe') { const b = foes.find(f => f.boss); if (b) return b; }
+    // padrão: a party foca o inimigo mais fraco
     return foes.reduce((a, b) => (a.hp < b.hp ? a : b));
   }
 
@@ -218,7 +227,10 @@ export function simulate(allies, enemies, seed) {
     const cls = CLASSES[u.cls];
     const allies = alive('ally');
     const foes = alive('enemy');
-    if (u.ginga >= GINGA_MAX) {
+    if (u.ginga >= GINGA_MAX && u.tac?.ginga === 'esperta' && !gingaWorth(u, allies, foes) && (u.held = (u.held || 0) + 1) <= 3) {
+      // tática "Ginga na hora certa": segura a Ginga (no máximo 3 turnos) até ela valer a pena
+    } else if (u.ginga >= GINGA_MAX) {
+      u.held = 0;
       u.ginga = 0;
       ev.kind = 'ginga';
       if (u.kit) {
@@ -341,6 +353,16 @@ export function simulate(allies, enemies, seed) {
     }
     if (u.kit) ev.name = u.kit.basic.name;
     hit(u, pickTarget(u), 1.0, ev);
+  }
+
+  // A Ginga vale a pena agora? Cura: alguém ferido. Dano em área: 2+ inimigos ou um chefe. O resto: sempre.
+  function gingaWorth(u, allies, foes) {
+    const fx = u.kit?.ginga?.fx || [];
+    const heals = fx.some(e => e.do === 'heal');
+    const area = fx.some(e => e.do === 'dmg' && e.to === 'all');
+    if (heals && !fx.some(e => e.do === 'dmg')) return allies.some(a => a.hp / a.maxHp < 0.6);
+    if (area) return foes.length >= 2 || foes.some(f => f.boss);
+    return true;
   }
 
   function enemyAct(u, ev) {

@@ -171,6 +171,7 @@ async function loadPlayer(db, userId) {
   p.party = JSON.parse(p.party);
   p.dungeon_max = JSON.parse(p.dungeon_max);
   p.routine = JSON.parse(p.routine || '{}');
+  p.tactics = JSON.parse(p.tactics || '{}');
   const [heroes, items, stickers] = await Promise.all([
     db.prepare('SELECT * FROM heroes WHERE user_id = ? ORDER BY created_at').bind(userId).all(),
     db.prepare('SELECT * FROM items WHERE user_id = ? ORDER BY id').bind(userId).all(),
@@ -266,12 +267,12 @@ async function commit(db, p, stmts) {
     `UPDATE players SET gold = ?, patacas = ?, stage_max = ?, farm_stage = ?, last_claim = ?, last_fight = ?, party = ?,
      pity5 = ?, novato_pulls = ?, novato_got5 = ?, total_pulls = ?, minerio = ?, protecao = ?, energy = ?, energy_at = ?,
      dungeon_max = ?, fitas = ?, routine = ?, tower_season = ?, tower_best = ?, tower_at = ?,
-     boss_week = ?, boss_best = ?, boss_day = ?, boss_tries = ?, boss_tiers = ?, version = version + 1
+     boss_week = ?, boss_best = ?, boss_day = ?, boss_tries = ?, boss_tiers = ?, tactics = ?, version = version + 1
      WHERE user_id = ? AND version = ?`
   ).bind(p.gold, p.patacas, p.stage_max, p.farm_stage, p.last_claim, p.last_fight, JSON.stringify(p.party),
     p.pity5, p.novato_pulls, p.novato_got5, p.total_pulls, p.minerio, p.protecao, p.energy, p.energy_at,
     JSON.stringify(p.dungeon_max), p.fitas, JSON.stringify(p.routine), p.tower_season, p.tower_best, p.tower_at,
-    p.boss_week, p.boss_best, p.boss_day, p.boss_tries, p.boss_tiers, p.user_id, p.version);
+    p.boss_week, p.boss_best, p.boss_day, p.boss_tries, p.boss_tiers, JSON.stringify(p.tactics), p.user_id, p.version);
   const res = await db.batch([...stmts, upd]);
   if (!res[res.length - 1].meta.changes) throw new HttpError(409, 'Outra ação estava em andamento. Tente de novo.');
   p.version++;
@@ -302,6 +303,7 @@ function stateView(ctx, user, now) {
     stageMax: p.stage_max, farmStage: p.farm_stage, maxStage: MAX_STAGE,
     dungeonMax: p.dungeon_max,
     party: p.party, power: partyPower(ctx), team: teamView(p.party), tutorial: p.tutorial,
+    tactics: { target: p.tactics.target || 'fraco', ginga: p.tactics.ginga || 'logo', back: p.tactics.back || [] },
     heroes: heroes.map(h => publicHero(h, items, album.bonus)),
     items: items.map(publicItem),
     bagMax: INVENTORY_MAX,
@@ -342,7 +344,8 @@ function partyForBattle(ctx) {
   const { p, heroes, items, stickers } = ctx;
   const album = albumBonus(stickers).bonus;
   return teamStats(p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean)
-    .map(h => ({ hero_key: h.hero_key, level: h.level, awaken: h.awaken || 0, stats: heroFull(h, items, album) })));
+    .map(h => ({ hero_key: h.hero_key, level: h.level, awaken: h.awaken || 0, stats: heroFull(h, items, album),
+      back: (p.tactics.back || []).includes(h.hero_key), tac: { target: p.tactics.target, ginga: p.tactics.ginga } })));
 }
 
 function ownedHero(ctx, key) {
@@ -849,6 +852,21 @@ const ROUTES = {
     await commit(db, ctx.p, stmts);
     const me = target.id === admin.id ? stateView(await loadPlayer(db, admin.id), admin, Date.now()) : null;
     return json({ ok: true, changed, target: target.username, state: me });
+  },
+
+  // Táticas: alvo preferido, uso da Ginga e quem fica atrás (até 2 heróis).
+  async 'POST /api/tactics'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { target, ginga, back } = await readBody(request);
+    if (!['fraco', 'forte', 'chefe'].includes(target)) throw new HttpError(400, 'Alvo inválido.');
+    if (!['logo', 'esperta'].includes(ginga)) throw new HttpError(400, 'Opção de Ginga inválida.');
+    if (!Array.isArray(back) || back.length > 2 || new Set(back).size !== back.length) throw new HttpError(400, 'Escolha até 2 heróis para ficar atrás.');
+    const ctx = await loadPlayer(db, user.id);
+    if (!back.every(k => typeof k === 'string' && ctx.heroes.some(h => h.hero_key === k))) throw new HttpError(400, 'Herói inválido.');
+    ctx.p.tactics = { target, ginga, back };
+    await commit(db, ctx.p, []);
+    return json({ state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
   },
 
   // Tutorial: o cliente avisa que o jogador leu a dica (só avança; não paga nada).

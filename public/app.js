@@ -294,6 +294,26 @@ function viewMissoes(main) {
     h('p', { class: 'muted center' }, 'O dia vira à meia-noite (horário de Brasília); a semana, na segunda-feira.'));
 }
 
+// Táticas da party (salvas no servidor e usadas em todas as lutas)
+function tacticsCard() {
+  const st = S.state, t = st.tactics;
+  const save = patch => act(async () => { const r = await api('POST', '/api/tactics', { ...t, ...patch }); setState(r.state); render(); });
+  const opt = (label, cur, list, key) => h('div', { class: 'tac-row' }, h('b', {}, label),
+    segmented(list, cur, v => save({ [key]: v })));
+  return h('section', { class: 'card tactics' }, h('h3', {}, 'Táticas da party'),
+    opt('Alvo preferido', t.target, [['fraco', 'Mais fraco'], ['forte', 'Mais forte'], ['chefe', 'Chefe primeiro']], 'target'),
+    h('p', { class: 'muted' }, 'Mais fraco termina inimigos rápido (bom para farmar). Mais forte desgasta o perigo maior. Chefe primeiro ignora a escolta.'),
+    opt('Golpe de Ginga', t.ginga, [['logo', 'Assim que encher'], ['esperta', 'Na hora certa']], 'ginga'),
+    h('p', { class: 'muted' }, 'Na hora certa: curas esperam alguém ficar ferido e golpes em área esperam ter 2+ inimigos (no máximo 3 turnos de espera).'),
+    h('div', { class: 'tac-row' }, h('b', {}, 'Retaguarda (até 2)'),
+      h('div', { class: 'comp-team' }, st.party.map(k => {
+        const d = S.catalog.heroes[k], on = t.back.includes(k);
+        return h('button', { class: `comp-hero ${on ? 'focus' : ''}`, onclick: () => save({ back: on ? t.back.filter(x => x !== k) : [...t.back, k].slice(-2) }) },
+          token(d.cls, d.el, d.rarity, 40), h('small', {}, d.short), h('small', { class: 'muted' }, on ? 'atrás' : 'na frente'));
+      }))),
+    h('p', { class: 'muted' }, 'Quem fica atrás é atacado bem menos vezes. Deixe curas e atacantes frágeis atrás; tanques sempre na frente.'));
+}
+
 function viewBase(main) {
   const st = S.state;
   const partyHeroes = st.party.map(k => st.heroes.find(x => x.key === k));
@@ -346,7 +366,9 @@ function viewBase(main) {
           h('div', { class: 'lv' }, `Nv ${hero.level}`), h('div', {}, hero.short), h('div', { class: 'pw' }, `⚔ ${fmt(hero.power)}`));
       })),
       st.team.leader ? teamInfo(st.team.leader, st.team.synergies) : null,
-      h('button', { class: 'btn ghost small', onclick: () => go('herois', { partyEdit: [...st.party] }) }, 'Trocar party')),
+      h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: () => go('herois', { partyEdit: [...st.party] }) }, 'Trocar party'),
+        h('button', { class: 'btn ghost small', onclick: () => { S.showTactics = !S.showTactics; render(); } }, S.showTactics ? 'Fechar táticas' : 'Táticas'))),
+    S.showTactics ? tacticsCard() : null,
     h('section', { class: 'card' },
       h('div', { class: 'banner-ribbon' }, st.stageMax ? `Farmando no estágio ${Math.min(st.farmStage, st.stageMax)}${st.idle.rate.festa ? ` · festa +${Math.round(st.idle.rate.festa * 100)}%` : ''}` : 'Party parada'),
       st.stageMax
