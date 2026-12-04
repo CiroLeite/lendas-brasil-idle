@@ -123,7 +123,7 @@ async function act(fn) {
 }
 
 function setState(st) { S.state = st; S.fetchedAt = Date.now(); }
-function go(tab, extra = {}) { Object.assign(S, { tab, partyEdit: null, heroDetail: null, picker: null, itemDetail: null, sellArmed: null }, extra); render(); window.scrollTo(0, 0); }
+function go(tab, extra = {}) { Object.assign(S, { tab, partyEdit: null, heroDetail: null, picker: null, itemDetail: null, sellArmed: null, guideHero: null, stickerSel: null }, extra); render(); window.scrollTo(0, 0); }
 
 function describeDrops(drops) {
   const parts = [];
@@ -193,7 +193,7 @@ function render() {
   const st = S.state;
   const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
   const main = h('main');
-  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader })[S.tab](main);
+  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader, guia: viewGuia })[S.tab](main);
   app.replaceChildren(
     h('header', { class: 'topbar' },
       h('div', { class: 'brand' }, 'Brasilenda', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
@@ -271,6 +271,7 @@ function viewBase(main) {
     st.stageMax < st.maxStage ? h('section', { class: 'card row' },
       h('div', { class: 'grow' }, h('h3', {}, `Próximo: estágio ${st.stageMax + 1}`), h('span', { class: 'muted' }, 'Avançar libera ganhos maiores.')),
       h('button', { class: 'btn', onclick: () => openStage(st.stageMax + 1) }, 'Ir')) : null,
+    h('button', { class: 'btn block guide-btn', onclick: () => go('guia', { guideView: S.guideView || 'herois' }) }, 'Guia do jogo: heróis, inimigos, patuás e onde achar cada coisa'),
     st.user.admin ? h('button', { class: 'btn ghost block', onclick: () => go('admin') }, 'Painel ADM') : null,
     h('p', { class: 'center' }, h('button', { class: 'switch-link', onclick: () => act(async () => { await api('POST', '/api/logout'); renderLogin(); }) }, 'Sair da conta'),
       ' · ', h('button', { class: 'switch-link inline', onclick: () => act(async () => { await api('POST', '/api/logout-all'); renderLogin(); toast('Você saiu de todos os aparelhos.'); }) }, 'Sair de todos os aparelhos')),
@@ -299,9 +300,10 @@ function viewCampanha(main) {
       continue;
     }
     const sec = h('section', { class: 'card region' },
-      h('div', { class: 'row spread' }, h('h2', {}, r.name, done ? ' ✓' : ''), h('span', { class: 'macro' }, r.macro)));
+      h('div', { class: 'row spread' }, h('h2', {}, r.name, done ? ' ✓' : ''), h('span', { class: 'macro' }, r.macro)),
+      h('p', { class: 'muted lore' }, G().regions[r.id]));
     for (const m of S.catalog.maps.filter(x => x.region === r.id)) {
-      sec.append(h('h3', { class: 'map-name' }, m.name),
+      sec.append(h('h3', { class: 'map-name' }, m.name), h('p', { class: 'muted lore' }, G().maps[m.id]),
         h('div', { class: 'stage-grid' }, Array.from({ length: m.to - m.from + 1 }, (_, i) => {
           const n = m.from + i;
           const rec = S.catalog.power.stages[n];
@@ -323,6 +325,7 @@ function stagePanel() {
   const canFarm = n <= st.stageMax;
   return h('div', { class: 'card' },
     h('div', { class: 'row spread' }, h('h3', {}, `${info?.guardian ? 'Prova · ' : info?.boss ? 'Chefe · ' : ''}Estágio ${n}`), info ? h('span', { class: 'muted' }, `${fmt(info.rate.gold)} ouro/min`) : null),
+    info?.boss ? h('p', { class: 'boss-lore' }, G().bosses[info.enemies[0].key]?.lore || '') : null,
     info?.guardian ? h('p', { class: 'guardian-note' }, 'Guardiã da natureza: aqui não é caçada. Vencer a prova faz ela reconhecer a party e passar a proteger o mapa.') : null,
     info ? h('div', { class: 'enemy-list' }, info.enemies.map(e =>
       h('div', { class: 'e' }, h('span', { class: 'token', html: enemySvg(e.el, e.boss, 30) }), e.name, ' ', elTag(e.el)))) : h('p', { class: 'muted' }, 'Carregando…'),
@@ -363,6 +366,7 @@ function viewMasmorras(main) {
         h('div', { class: 'row tight' }, d.sets.map(s => svg(patuaSvg(s, 3, '', 44)))),
         h('div', { class: 'grow' }, h('h3', {}, d.name), elTag(d.el), ' ',
           h('span', { class: 'muted' }, open ? `Andar máximo: ${best}/${d.floors}` : `Abre no estágio ${d.unlock}`))),
+      h('p', { class: 'muted lore' }, G().dungeons[id]),
       h('p', { class: 'muted' }, d.sets.map(s => `${S.catalog.sets[s].name} (${S.catalog.sets[s].desc})`).join(' · ')));
     if (sel && open) {
       const f = S.dungeon.floor;
@@ -500,7 +504,8 @@ function viewHerois(main) {
         }) }, 'Salvar'))));
   } else {
     main.append(h('div', { class: 'row spread' }, h('h2', { class: 'title' }, `Coleção ${owned.size}/${Object.keys(S.catalog.heroes).length}`),
-      h('button', { class: 'btn small', onclick: () => { S.partyEdit = [...st.party]; render(); } }, 'Montar party')));
+      h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: () => go('guia', { guideView: 'herois' }) }, 'Guia'),
+        h('button', { class: 'btn small', onclick: () => { S.partyEdit = [...st.party]; render(); } }, 'Montar party'))));
   }
   const list = h('div', { class: 'hero-list' });
   for (const hero of st.heroes) {
@@ -540,10 +545,40 @@ function statGrid(s, base) {
   }));
 }
 
+// ---------- Textos do guia (vêm do servidor) ----------
+const G = () => S.catalog.guide;
+const setLabel = k => S.catalog.sets[k].name;
+const stickerName = k => S.catalog.stickers[k].name;
+const statName = k => { const st = S.catalog.stats[k]; return st.name + (st.pct ? ' %' : ''); };
+function setSourceText(k) {
+  const f = G().sets[k].from;
+  return f.length ? f.map(d => `${d.name} (abre no estágio ${d.unlock})`).join(' ou ') : 'ainda não cai em nenhuma masmorra.';
+}
+function heroKitSections(key) {
+  const g = G().heroes[key];
+  const d = S.catalog.heroes[key];
+  const b = g.build;
+  return [
+    h('section', { class: 'card' }, h('h3', {}, 'História'), h('p', {}, g.lore),
+      h('p', { class: 'muted' }, `Classe ${S.catalog.classes[d.cls].name}: ${G().classes[d.cls]}`)),
+    h('section', { class: 'card' }, h('h3', {}, 'Habilidades'),
+      h('div', { class: 'skills' }, g.skills.map(sk => h('div', { class: 'skill' },
+        h('div', { class: 'skill-head' }, h('b', {}, sk.name), h('span', { class: 'tag' }, sk.slot + (sk.cd ? ` · recarga ${sk.cd} turnos` : ''))),
+        h('p', {}, sk.desc))))),
+    h('section', { class: 'card build' }, h('h3', {}, 'Build recomendada'),
+      h('p', {}, h('b', {}, 'Papel: '), b.role),
+      h('div', { class: 'build-sets' }, b.sets.map(k => h('div', { class: 'build-set' }, svg(patuaSvg(k, 3, '', 40)),
+        h('div', {}, h('b', {}, setLabel(k)), h('small', { class: 'muted' }, S.catalog.sets[k].desc), h('small', {}, `Onde: ${setSourceText(k)}`))))),
+      h('p', {}, h('b', {}, 'Atributo principal dos patuás: '), `encaixe 2 ${statName(b.mains[2])} · encaixe 4 ${statName(b.mains[4])} · encaixe 6 ${statName(b.mains[6])}.`),
+      h('p', {}, h('b', {}, 'Secundários, do mais ao menos importante: '), b.subs.map(statName).join(' › '), '.'),
+      h('p', {}, h('b', {}, 'Figurinhas no equipamento: '), b.stickers.map(stickerName).join(', '), '.'),
+      h('p', { class: 'muted' }, b.tip)),
+  ];
+}
+
 function viewHeroDetail(main) {
   const st = S.state;
   const hero = st.heroes.find(x => x.key === S.heroDetail);
-  const cls = S.catalog.classes[hero.cls];
   const gear = st.items.filter(i => i.hero === hero.key);
   const slotBtn = (kind, slot) => {
     const it = gear.find(g => g.kind === kind && g.slot === slot);
@@ -560,8 +595,7 @@ function viewHeroDetail(main) {
           h('div', { class: 'pw big' }, `Poder ⚔ ${fmt(hero.power)}`))),
       h('p', { class: 'muted' }, S.catalog.heroes[hero.key].bio),
       statGrid(hero.stats, hero.base),
-      hero.stats.sets.length ? h('p', {}, h('b', {}, 'Conjuntos ativos: '), hero.stats.sets.map(s => S.catalog.sets[s].name).join(', ')) : null,
-      h('p', { class: 'muted' }, `${cls.skill.name}: ${cls.skill.desc}`)),
+      hero.stats.sets.length ? h('p', {}, h('b', {}, 'Conjuntos ativos: '), hero.stats.sets.map(s => S.catalog.sets[s].name).join(', ')) : null),
     h('section', { class: 'card' },
       h('h3', {}, 'Equipamentos'),
       h('div', { class: 'gear-row' }, ['arma', 'armadura', 'acessorio'].map(s => slotBtn('equip', s)))),
@@ -569,6 +603,7 @@ function viewHeroDetail(main) {
       h('h3', {}, 'Patuás'),
       h('p', { class: 'muted' }, 'Encaixes 1, 3 e 5 têm atributo fixo (ataque, defesa, vida). 2, 4 e 6 variam.'),
       h('div', { class: 'gear-row six' }, ['1', '2', '3', '4', '5', '6'].map(s => slotBtn('patua', s)))),
+    ...heroKitSections(hero.key),
   );
 }
 
@@ -695,7 +730,23 @@ function viewItemDetail(main, it) {
       setState(r.state); S.itemDetail = null; S.sellArmed = null; toast(`Vendido por ${fmt(r.gold)} ouro.`); render();
     });
   } }, S.sellArmed === it.id ? 'Toque de novo para confirmar a venda' : 'Vender');
-  main.append(back, card, actions, h('section', { class: 'card' }, h('h3', {}, 'Usar em'), heroBtns), sellBtn);
+  const about = it.kind === 'patua'
+    ? h('section', { class: 'card' }, h('h3', {}, `Sobre o conjunto ${it.setName}`),
+      h('p', {}, S.catalog.sets[it.set].desc, '. ', G().sets[it.set].tip),
+      h('p', {}, h('b', {}, 'Onde conseguir: '), setSourceText(it.set)),
+      G().sets[it.set].users.length ? h('p', {}, h('b', {}, 'Recomendado para: '), G().sets[it.set].users.map(heroName).join(', '), '.') : null)
+    : h('section', { class: 'card' }, h('h3', {}, `Sobre: ${S.catalog.equipSlots[it.slot]}`),
+      h('p', {}, G().equip.info[it.slot]), h('p', {}, h('b', {}, 'Onde conseguir: '), G().equip.source));
+  main.append(back, card, actions, about, h('section', { class: 'card' }, h('h3', {}, 'Usar em'), heroBtns), sellBtn);
+}
+
+function stickerInfo(k) {
+  const c = S.catalog.stickers[k];
+  const lore = c.boss ? G().bosses[k]?.lore : G().mobs[k]?.lore;
+  return h('div', { class: 'sticker-info' },
+    h('b', {}, c.name), h('p', {}, lore || ''),
+    h('p', {}, h('b', {}, 'Bônus no equipamento: '), Object.entries(c.bonus).map(([s, v]) => statLine(s, v)).join(', '), '.'),
+    h('p', {}, h('b', {}, 'Onde conseguir: '), G().stickers[k]));
 }
 
 function viewAlbum(main) {
@@ -709,16 +760,17 @@ function viewAlbum(main) {
       h('div', { class: 'row spread' }, h('h3', {}, pg.name, pg.complete ? ' ✓' : ''), h('span', { class: 'muted' }, `${pg.pasted}/${pg.total}`)),
       h('div', { class: 'album' }, st.stickers.filter(s => S.catalog.stickers[s.key].region === pg.id).map(s => {
         const c = S.catalog.stickers[s.key];
-        return h('div', { class: `album-slot ${s.inAlbum ? 'pasted' : ''}` },
+        return h('div', { class: `album-slot ${s.inAlbum ? 'pasted' : ''} ${S.stickerSel === s.key ? 'sel' : ''}`, onclick: () => { S.stickerSel = S.stickerSel === s.key ? null : s.key; render(); } },
           svg(stickerSvg(c.el || 'sol', c.boss, s.inAlbum || s.count > 0, 60)),
           h('small', {}, s.inAlbum || s.count > 0 ? c.name : '???'),
           s.count ? h('small', { class: 'muted' }, `${s.count} solta${s.count > 1 ? 's' : ''}`) : null,
-          !s.inAlbum && s.count > 0 ? h('button', { class: 'btn small', onclick: () => act(async () => {
+          !s.inAlbum && s.count > 0 ? h('button', { class: 'btn small', onclick: ev => { ev.stopPropagation(); act(async () => {
             const r = await api('POST', '/api/sticker/album', { key: s.key });
             setState(r.state); toast(`${c.name} colada no álbum!`); render();
-          }) }, 'Colar') : null);
-      })))),
-    h('p', { class: 'muted' }, 'Figurinhas caem dos inimigos na campanha e enquanto a party farma. As dos chefes vêm na primeira vitória contra eles. Cópias extras podem ser encaixadas em equipamentos.'));
+          }); } }, 'Colar') : null);
+      })),
+      S.stickerSel && S.catalog.stickers[S.stickerSel].region === pg.id ? stickerInfo(S.stickerSel) : '')),
+    h('p', { class: 'muted' }, 'Toque numa figurinha para ver a história, o bônus e onde ela cai. Figurinhas caem dos inimigos na campanha e enquanto a party farma; as dos chefes vêm na primeira vitória contra eles. Cópias extras podem ser encaixadas em equipamentos.'));
 }
 
 // ---------- Painel ADM ----------
@@ -776,6 +828,69 @@ function viewAdminLoader(main) {
     h('p', {}, 'Abra o app autenticador e digite o código de Lendas do Brasil. A confirmação vale por 12 horas neste aparelho.'),
     form));
   code.focus();
+}
+
+// ---------- Guia do jogo ----------
+function viewGuia(main) {
+  const view = S.guideView || 'herois';
+  main.append(h('h2', { class: 'title' }, 'Guia do jogo'),
+    segmented([['herois', 'Heróis'], ['inimigos', 'Inimigos'], ['patuas', 'Patuás'], ['itens', 'Itens']], view, k => { S.guideView = k; S.guideHero = null; render(); }));
+  if (view === 'herois') {
+    if (S.guideHero) {
+      const k = S.guideHero, d = S.catalog.heroes[k];
+      const owned = S.state.heroes.find(x => x.key === k);
+      main.append(h('button', { class: 'btn ghost small back', onclick: () => { S.guideHero = null; render(); } }, '← Todos os heróis'),
+        h('section', { class: 'card' }, h('div', { class: 'row' }, token(d.cls, d.el, d.rarity, 84),
+          h('div', { class: 'grow' }, h('h2', {}, d.name), h('div', { class: 'row' }, stars(d.rarity), elTag(d.el)),
+            h('div', { class: 'muted' }, `${S.catalog.classes[d.cls].name} · ${S.catalog.regions.find(r => r.id === d.region)?.name || ''}`),
+            h('div', { class: 'muted' }, owned ? `Você tem: nível ${owned.level}` : 'Você ainda não tem: aparece na Invocação.')))),
+        ...heroKitSections(k));
+      return;
+    }
+    for (const r of S.catalog.regions) {
+      const list = Object.entries(S.catalog.heroes).filter(([, d]) => d.region === r.id);
+      if (!list.length) continue;
+      main.append(h('section', { class: 'card' }, h('h3', {}, r.name),
+        h('div', { class: 'guide-heroes' }, list.map(([k, d]) => h('button', { class: 'plain guide-hero', onclick: () => { S.guideHero = k; render(); window.scrollTo(0, 0); } },
+          token(d.cls, d.el, d.rarity, 56), h('b', {}, d.short), h('small', { class: 'muted' }, S.catalog.classes[d.cls].name), stars(d.rarity))))));
+    }
+    return;
+  }
+  if (view === 'inimigos') {
+    for (const r of S.catalog.regions) {
+      const bosses = Object.entries(G().bosses).filter(([, b]) => b.region === r.id);
+      const mobs = Object.entries(G().mobs).filter(([, m]) => m.region === r.id);
+      main.append(h('section', { class: 'card' }, h('h3', {}, r.name), h('p', { class: 'muted lore' }, G().regions[r.id]),
+        ...bosses.map(([k, b]) => h('div', { class: 'enemy-entry boss' }, svg(enemySvg(b.el, true, 44)),
+          h('div', {}, h('b', {}, b.name, ' '), elTag(b.el), h('span', { class: 'tag' }, b.guardian ? `Prova · estágio ${b.stage}` : `Chefe · estágio ${b.stage}`),
+            h('p', {}, b.lore), h('small', { class: 'muted' }, `Figurinha: ${G().stickers[k]}`)))),
+        ...mobs.map(([k, m]) => h('div', { class: 'enemy-entry' }, svg(enemySvg(m.el, false, 40)),
+          h('div', {}, h('b', {}, m.name, ' '), elTag(m.el), h('p', {}, m.lore),
+            h('small', { class: 'muted' }, m.stages.length ? `Aparece nos estágios ${m.stages.join(', ')}.` : 'Aparece nas masmorras.'))))));
+    }
+    return;
+  }
+  if (view === 'patuas') {
+    main.append(h('p', { class: 'muted' }, 'Patuás só caem nas masmorras (aba Lutar → Masmorras). Cada herói usa 6: os encaixes 1, 3 e 5 têm atributo fixo (ataque, defesa e vida) e os 2, 4 e 6 variam. Conjuntos de 2 peças podem ser combinados três vezes; os de 4 peças, com um de 2.'));
+    for (const [k, set] of Object.entries(S.catalog.sets)) {
+      const g = G().sets[k];
+      main.append(h('section', { class: 'card set-entry' }, h('div', { class: 'row' }, svg(patuaSvg(k, 4, '', 52)),
+        h('div', { class: 'grow' }, h('b', {}, set.name), h('p', {}, set.desc, '. ', g.tip))),
+        h('p', {}, h('b', {}, 'Onde conseguir: '), setSourceText(k)),
+        g.users.length ? h('p', {}, h('b', {}, 'Recomendado para: '), g.users.map(heroName).join(', '), '.') : null));
+    }
+    return;
+  }
+  // itens e recursos
+  main.append(h('section', { class: 'card' }, h('h3', {}, 'Equipamentos'),
+    ...['arma', 'armadura', 'acessorio'].map(k => h('div', { class: 'row item-row' }, svg(equipSvg(k, 3, 44)),
+      h('div', {}, h('b', {}, S.catalog.equipSlots[k]), h('p', {}, G().equip.info[k])))),
+    h('p', {}, h('b', {}, 'Onde conseguir: '), G().equip.source),
+    h('p', { class: 'muted' }, 'No ferreiro (Mochila → Ferreiro) o equipamento sobe até +20. Até +10 nunca falha; depois a chance cai de 70% a 10% e a falha tira nível, a não ser que você use a Pedra de Proteção. Cada equipamento aceita uma figurinha.')),
+    h('section', { class: 'card' }, h('h3', {}, 'Recursos'),
+      ...Object.values(G().resources).map(r => h('div', { class: 'res-entry' }, h('b', {}, r.name), h('p', {}, r.desc), h('small', { class: 'muted' }, `Onde conseguir: ${r.source}`)))),
+    h('section', { class: 'card' }, h('h3', {}, 'Figurinhas'),
+      h('p', {}, 'Cada inimigo e cada chefe tem uma figurinha. Colada no álbum, dá +1% de vida para todos os heróis, para sempre; cada página completa dá +3% de ataque. Cópias extras podem ser encaixadas no equipamento para um bônus maior. No álbum (Mochila → Álbum), toque numa figurinha para ver onde ela cai.')));
 }
 
 // ---------- Invocação ----------

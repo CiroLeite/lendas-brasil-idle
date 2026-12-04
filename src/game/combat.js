@@ -1,6 +1,7 @@
 // Simulador de combate. Roda só no servidor, com semente aleatória gerada no servidor.
 // Devolve o resultado e um registro (log) que o cliente apenas anima.
 import { CLASSES, heroStats, elementMultiplier, HEROES } from './data.js';
+import { KITS } from './kits.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -32,7 +33,7 @@ export function buildEnemies(enemies) {
 function unit(id, side, name, el, s, cls, key, boss = false) {
   return { id, side, name, el, cls, key, boss,
     hp: s.hp, maxHp: s.hp, atk: s.atk, def: s.def, spd: s.spd, crit: s.crit ?? 5, cdmg: s.cdmg ?? 50,
-    gauge: 0, cd: 0, ginga: 0, buffs: [], actions: 0 };
+    gauge: 0, cd: 0, cd2: 1, ginga: 0, buffs: [], actions: 0, kit: key ? KITS[key] : null, standUsed: false };
 }
 
 function has(u, type) { return u.buffs.some(b => b.type === type); }
@@ -57,22 +58,100 @@ export function simulate(allies, enemies, seed) {
     boss: u.boss, hp: u.hp, maxHp: u.maxHp }));
   const alive = side => all.filter(u => u.side === side && u.hp > 0);
 
+  const pas = u => u.kit?.passive || {};
+
   function hit(att, tgt, mult, ev) {
+    if (!tgt || tgt.hp <= 0) return;
+    // passiva de esquiva
+    if (pas(tgt).kind === 'dodge' && R() < pas(tgt).pct / 100) {
+      ev.hits.push({ t: tgt.id, dmg: 0, dodge: true, hp: tgt.hp });
+      return;
+    }
     const em = elementMultiplier(att.el, tgt.el);
     const crit = R() < att.crit / 100;
     const variance = 0.9 + R() * 0.2;
     const marked = has(tgt, 'marked') ? 1.25 : 1;
-    let dmg = effAtk(att) * mult * (100 / (100 + effDef(tgt))) * em * variance * (crit ? 1 + att.cdmg / 100 : 1) * marked * 3;
+    let bonus = 1;
+    const p = pas(att);
+    if (p.kind === 'el_bonus' && tgt.el === p.el) bonus += p.pct / 100;
+    if (p.kind === 'low_hp' && tgt.hp / tgt.maxHp < 0.5) bonus += p.pct / 100;
+    let dmg = effAtk(att) * mult * (100 / (100 + effDef(tgt))) * em * variance * (crit ? 1 + att.cdmg / 100 : 1) * marked * bonus * 3;
     dmg = Math.max(1, Math.round(dmg));
     tgt.hp = Math.max(0, tgt.hp - dmg);
     tgt.ginga = Math.min(GINGA_MAX, tgt.ginga + 8);
     ev.hits.push({ t: tgt.id, dmg, crit, adv: em > 1 ? 1 : em < 1 ? -1 : 0, hp: tgt.hp });
-    if (tgt.hp === 0) ev.deaths.push(tgt.id);
+    if (tgt.hp === 0) { ev.deaths.push(tgt.id); return; }
+    if (crit && p.kind === 'crit_debuff') { addBuff(tgt, p.type, p.turns); ev.buffs.push({ t: tgt.id, b: p.type }); }
+    // passiva de espinhos: devolve parte do dano
+    const tp = pas(tgt);
+    if (tp.kind === 'thorns' && att.hp > 0) {
+      const back = Math.max(1, Math.round(dmg * tp.pct / 100));
+      att.hp = Math.max(0, att.hp - back);
+      ev.hits.push({ t: att.id, dmg: back, thorns: true, hp: att.hp });
+      if (att.hp === 0) ev.deaths.push(att.id);
+    }
+    // passiva de última resistência
+    if (tp.kind === 'last_stand' && !tgt.standUsed && tgt.hp / tgt.maxHp < 0.3) {
+      tgt.standUsed = true;
+      heal(tgt, tgt, tgt.maxHp * tp.pct / 100, ev, true);
+    }
   }
-  function heal(src, tgt, amount, ev) {
-    const v = Math.round(amount);
+  function heal(src, tgt, amount, ev, raw = false) {
+    if (!tgt || tgt.hp <= 0) return;
+    const boost = !raw && pas(src).kind === 'heal_boost' ? 1 + pas(src).pct / 100 : 1;
+    const v = Math.round(amount * boost);
     tgt.hp = Math.min(tgt.maxHp, tgt.hp + v);
     ev.heals.push({ t: tgt.id, v, hp: tgt.hp });
+  }
+
+  // Executa a lista de efeitos de uma habilidade (dados de kits.js).
+  function runEffects(u, fx, ev) {
+    const side = u.side;
+    const allies = () => alive(side);
+    const foes = () => alive(side === 'ally' ? 'enemy' : 'ally');
+    let last = null;
+    const pick = to => {
+      const fs = foes();
+      if (!fs.length) return [];
+      if (to === 'all') return fs;
+      if (to === 'lowest') return [fs.reduce((a, b) => (a.hp < b.hp ? a : b))];
+      if (to === 'highest') return [fs.reduce((a, b) => (a.hp > b.hp ? a : b))];
+      if (to === 'target') return [last && last.hp > 0 ? last : pickTarget(u)];
+      return [pickTarget(u)];
+    };
+    for (const e of fx) {
+      if (e.do === 'dmg') {
+        for (const t of pick(e.to)) { hit(u, t, e.mult, ev); last = t; }
+      } else if (e.do === 'heal') {
+        const list = e.to === 'all' ? allies() : e.to === 'self' ? [u]
+          : [allies().reduce((a, b) => (a.hp / a.maxHp < b.hp / b.maxHp ? a : b))];
+        for (const t of list) { heal(u, t, effAtk(u) * e.mult, ev); last = t; }
+      } else if (e.do === 'buff') {
+        const list = e.to === 'allies' ? allies() : e.to === 'target' && last ? [last] : [u];
+        for (const t of list) { addBuff(t, e.type, e.turns); ev.buffs.push({ t: t.id, b: e.type }); }
+      } else if (e.do === 'debuff') {
+        const list = e.to === 'all' ? foes() : pick('target');
+        for (const t of list) {
+          if (!t || t.hp <= 0) continue;
+          addBuff(t, e.type, e.turns, e.type === 'dot' ? effAtk(u) * (e.mult || 0.9) : 0);
+          ev.buffs.push({ t: t.id, b: e.type });
+        }
+      } else if (e.do === 'cleanse') {
+        for (const t of allies()) t.buffs = t.buffs.filter(b => !['dot', 'slow', 'def_break', 'marked'].includes(b.type));
+      } else if (e.do === 'gauge') {
+        const list = e.to === 'allies' ? allies() : e.to === 'enemies' ? foes() : pick('target');
+        for (const t of list) if (t) t.gauge = Math.max(0, t.gauge + e.amount);
+      }
+    }
+  }
+
+  // passivas que agem no começo da luta
+  for (const u of all) {
+    const p = pas(u);
+    if (p.kind === 'start_buff') {
+      const list = p.to === 'allies' ? all.filter(x => x.side === u.side) : [u];
+      for (const t of list) addBuff(t, p.type, p.turns + 1); // +1: o turno de quem age primeiro já conta
+    }
   }
   function pickTarget(att) {
     const foes = alive(att.side === 'ally' ? 'enemy' : 'ally');
@@ -120,8 +199,12 @@ export function simulate(allies, enemies, seed) {
     if (actor.side === 'ally') allyAct(actor, ev);
     else enemyAct(actor, ev);
 
-    actor.ginga = Math.min(GINGA_MAX, actor.ginga + (ev.kind === 'ginga' ? 0 : 20));
-    if (actor.cd > 0 && ev.kind !== 'skill') actor.cd--;
+    const gainBase = ev.kind === 'ginga' ? 0 : 20;
+    const gfast = pas(actor).kind === 'ginga_fast' ? 1 + pas(actor).pct / 100 : 1;
+    actor.ginga = Math.min(GINGA_MAX, actor.ginga + gainBase * gfast);
+    if (actor.cd > 0 && ev.used !== 's1') actor.cd--;
+    if (actor.cd2 > 0 && ev.used !== 's2') actor.cd2--;
+    delete ev.used;
     actor.buffs = actor.buffs.map(b => ({ ...b, turns: b.turns - 1 })).filter(b => b.turns > 0);
     ev.g = actor.ginga;
     log.push(ev);
@@ -135,6 +218,11 @@ export function simulate(allies, enemies, seed) {
     if (u.ginga >= GINGA_MAX) {
       u.ginga = 0;
       ev.kind = 'ginga';
+      if (u.kit) {
+        ev.name = u.kit.ginga.name;
+        runEffects(u, u.kit.ginga.fx, ev);
+        return;
+      }
       if (u.cls === 'rezadeira') {
         ev.name = 'Reza Forte';
         for (const a of allies) heal(u, a, effAtk(u) * 2.2, ev);
@@ -203,8 +291,20 @@ export function simulate(allies, enemies, seed) {
           for (const f of foes) { hit(u, f, 0.5, ev); if (f.hp > 0) { addBuff(f, 'dot', 3, effAtk(u) * 0.9); ev.buffs.push({ t: f.id, b: 'dot' }); } }
           break;
       }
-      if (used) { ev.kind = 'skill'; ev.name = s.name; u.cd = s.cd; return; }
+      if (used) { ev.kind = 'skill'; ev.name = s.name; u.cd = s.cd; ev.used = 's1'; return; }
     }
+    // segunda habilidade, própria do herói
+    if (u.kit && u.cd2 === 0) {
+      const s2 = u.kit.s2;
+      const healsFirst = s2.fx[0].do === 'heal';
+      const someoneHurt = allies.some(a => a.hp / a.maxHp < 0.75);
+      if (!healsFirst || someoneHurt) {
+        runEffects(u, s2.fx, ev);
+        ev.kind = 'skill'; ev.name = s2.name; u.cd2 = s2.cd; ev.used = 's2';
+        return;
+      }
+    }
+    if (u.kit) ev.name = u.kit.basic.name;
     hit(u, pickTarget(u), 1.0, ev);
   }
 

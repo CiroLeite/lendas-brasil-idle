@@ -12,6 +12,7 @@ import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
 import { pendingIdle, applyXp, publicHero, heroFull, powerOf } from './game/player.js';
 import { POWER_TABLE } from './game/power-table.js';
+import { GUIDE } from './game/guide.js';
 import ADMIN_PANEL from './admin/panel.txt';
 import {
   STATS, SETS, STICKERS, DUNGEONS, DUNGEON_FLOORS, DUNGEON_COST, ENERGY_MAX, ENERGY_REGEN_MS, INVENTORY_MAX,
@@ -441,6 +442,7 @@ const ROUTES = {
       heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio, region: h.region }])),
       maps: MAPS,
       regions: REGIONS,
+      guide: GUIDE,
       power: POWER_TABLE,
       gacha: { rates: RATES, pity: PITY_5, cost: SUMMON_COST, cost10: SUMMON10_COST, novatoCost: NOVATO_COST, novatoLimit: NOVATO_LIMIT },
       stats: STATS,

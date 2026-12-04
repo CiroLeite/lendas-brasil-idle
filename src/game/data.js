@@ -166,7 +166,7 @@ export function regionOf(n) { return REGIONS.find(r => n >= r.from && n <= r.to)
 
 // Até o estágio 30 a curva é a do Sertão; depois cresce mais devagar,
 // calibrada para um time no máximo (nível, refino +20, patuás +12) vencer o estágio 70.
-export let LATE_GROWTH = 7.78; // quanto o estágio 70 é mais forte que o 30 (calibrado por scripts/calibrate.mjs)
+export let LATE_GROWTH = 10.46; // quanto o estágio 70 é mais forte que o 30 (calibrado por scripts/calibrate.mjs)
 export function _setLateGrowthForCalibration(v) { LATE_GROWTH = v; }
 export function stageScale(n) {
   if (n <= 30) return Math.pow(1 + 0.1 * (n - 1), 1.95);
