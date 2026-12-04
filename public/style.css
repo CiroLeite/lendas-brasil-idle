@@ -400,3 +400,10 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .tactics .tac-row > b { display: block; margin-bottom: 6px; }
 .tactics .seg { margin-bottom: 4px; }
 .tactics p { font-size: 13px; margin: 4px 0 8px; }
+.filters { display: flex; flex-direction: column; gap: 8px; }
+.filters .chips { margin: 0; }
+.filter-search, .filter-select { width: 100%; font: inherit; font-size: 15px; padding: 9px 10px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); min-height: 44px; }
+.filter-row { gap: 8px; }
+.filter-row > * { flex: 1; min-width: 0; }
+.filter-count { margin: 2px 4px 10px; }
+.hero-card[hidden] { display: none; }

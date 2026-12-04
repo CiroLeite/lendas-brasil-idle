@@ -8,6 +8,11 @@ const ITERATIONS = 100000; // limite máximo do PBKDF2 no Cloudflare Workers
 const SESSION_DAYS = 30;
 const MAX_SESSIONS = 10; // aparelhos logados ao mesmo tempo por conta
 export const COOKIE = '__Host-sid';
+// Pausa TEMPORÁRIA da verificação em 2 etapas do ADM, a pedido do dono (sem o celular em 04/12/2026).
+// Volta sozinha no fim do prazo. Para voltar antes, ponha 0 aqui e publique.
+export const MFA_PAUSED_UNTIL = Date.parse('2026-12-08T03:00:00Z'); // segunda, 08/12, 00h de Brasília
+export const MFA_PAUSE_USER = 'cirok4'; // só a conta do dono
+export const mfaPaused = (now = Date.now()) => now < MFA_PAUSED_UNTIL;
 export const MFA_TTL_MS = 12 * 60 * 60 * 1000; // ADM confirma o código a cada 12 h
 const enc = new TextEncoder();
 
@@ -107,7 +112,7 @@ export async function getSessionUser(db, request) {
   ).bind(tokenHash).first();
   if (!row || row.expires_at < Date.now()) return null;
   const isAdmin = !!row.is_admin;
-  const mfa = isAdmin && !!row.totp_secret && row.mfa_at > Date.now() - MFA_TTL_MS;
+  const mfa = isAdmin && ((!!row.totp_secret && row.mfa_at > Date.now() - MFA_TTL_MS) || (mfaPaused() && row.username === MFA_PAUSE_USER));
   return {
     id: row.id, username: row.username, is_admin: isAdmin, tokenHash,
     mfaConfigured: !!row.totp_secret, mfa,

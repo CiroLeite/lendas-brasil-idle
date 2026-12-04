@@ -683,11 +683,49 @@ function viewHerois(main) {
       h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: () => go('guia', { guideView: 'herois' }) }, 'Guia'),
         h('button', { class: 'btn small', onclick: () => { S.partyEdit = [...st.party]; render(); } }, 'Montar party'))));
   }
+  // ---- filtros da coleção (ficam guardados enquanto o jogo está aberto) ----
+  const F = S.heroFilter ||= { q: '', rarity: 0, el: '', region: '', cls: '', sort: 'power' };
+  const chip = (label, on, fn) => h('button', { class: `chip ${on ? 'on' : ''}`, onclick: fn }, label);
+  const set = patch => { Object.assign(F, patch); render(); };
+  const sel = (value, options, onpick, label) => {
+    const el = h('select', { class: 'filter-select', 'aria-label': label, onchange: e => onpick(e.target.value) },
+      options.map(([v, t]) => h('option', { value: v }, t)));
+    el.value = value; return el;
+  };
+  const classesOwned = [...new Set(st.heroes.map(x => x.cls))].sort((a, b) => S.catalog.classes[a].name.localeCompare(S.catalog.classes[b].name));
+  const search = h('input', { class: 'filter-search', type: 'search', placeholder: 'Buscar herói pelo nome', value: F.q, 'aria-label': 'Buscar herói' });
+  main.append(h('section', { class: 'card filters' },
+    search,
+    h('div', { class: 'chips' }, chip('Todas', !F.rarity, () => set({ rarity: 0 })), ...[5, 4, 3].map(r => chip(`${r}★`, F.rarity === r, () => set({ rarity: F.rarity === r ? 0 : r })))),
+    h('div', { class: 'chips' }, chip('Todos', !F.el, () => set({ el: '' })),
+      ...Object.entries(S.catalog.elements).map(([k, e]) => chip(e.name, F.el === k, () => set({ el: F.el === k ? '' : k })))),
+    h('div', { class: 'row filter-row' },
+      sel(F.region, [['', 'Todas as regiões'], ...S.catalog.regions.map(r => [r.id, r.name])], v => set({ region: v }), 'Região'),
+      sel(F.cls, [['', 'Todas as classes'], ...classesOwned.map(c => [c, S.catalog.classes[c].name])], v => set({ cls: v }), 'Classe')),
+    h('div', { class: 'row filter-row' },
+      sel(F.sort, [['power', 'Ordenar: poder'], ['level', 'Ordenar: nível'], ['rarity', 'Ordenar: estrelas'], ['name', 'Ordenar: nome']], v => set({ sort: v }), 'Ordenar'),
+      (F.q || F.rarity || F.el || F.region || F.cls) ? h('button', { class: 'btn ghost small', onclick: () => set({ q: '', rarity: 0, el: '', region: '', cls: '' }) }, 'Limpar filtros') : null)));
+  const norm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const sorters = { power: (a, b) => b.power - a.power, level: (a, b) => b.level - a.level || b.power - a.power,
+    rarity: (a, b) => b.stars - a.stars || b.rarity - a.rarity || b.power - a.power, name: (a, b) => a.name.localeCompare(b.name) };
+  const shown = st.heroes.filter(x => (!F.rarity || x.rarity === F.rarity) && (!F.el || x.el === F.el)
+    && (!F.region || S.catalog.heroes[x.key]?.region === F.region) && (!F.cls || x.cls === F.cls)).sort(sorters[F.sort]);
+  const count = h('p', { class: 'muted filter-count' });
+  main.append(count);
   const list = h('div', { class: 'hero-list' });
-  for (const hero of st.heroes) {
+  const cards = [];
+  // a busca por nome não redesenha a tela (para o teclado não fechar): só esconde os cartões
+  const applySearch = () => {
+    const q = norm(F.q.trim());
+    let n = 0;
+    for (const [el, hero] of cards) { const ok = !q || norm(hero.name).includes(q) || norm(hero.short || '').includes(q); el.hidden = !ok; if (ok) n++; }
+    count.textContent = `Mostrando ${n} · você tem ${st.heroes.length} de ${Object.keys(S.catalog.heroes).length} heróis`;
+  };
+  search.addEventListener('input', () => { F.q = search.value; applySearch(); });
+  for (const hero of shown) {
     const inParty = (editing || st.party).includes(hero.key);
     const gear = st.items.filter(i => i.hero === hero.key);
-    list.append(h('article', { class: `card hero-card ${inParty ? 'in-party' : ''}`, onclick: () => {
+    const card = h('article', { class: `card hero-card ${inParty ? 'in-party' : ''}`, onclick: () => {
       if (!editing) { S.heroDetail = hero.key; render(); window.scrollTo(0, 0); return; }
       const i = editing.indexOf(hero.key);
       if (i >= 0) editing.splice(i, 1);
@@ -702,15 +740,21 @@ function viewHerois(main) {
         h('div', { class: 'row' }, heroStars(hero), elTag(hero.el), h('span', { class: 'muted' }, `${hero.clsName} · ${hero.role}`)),
         h('div', { class: 'row muted' }, h('span', {}, `Nv ${hero.level}/${hero.maxLevel}`), h('div', { class: 'grow' }, bar(hero.level >= hero.maxLevel ? 100 : (hero.xp / hero.xpNext) * 100, 'xp'))),
         statGrid(hero.stats),
-        h('div', { class: 'muted' }, `${gear.filter(g => g.kind === 'patua').length}/6 patuás · ${gear.filter(g => g.kind === 'equip').length}/3 equipamentos`))));
+        h('div', { class: 'muted' }, `${gear.filter(g => g.kind === 'patua').length}/6 patuás · ${gear.filter(g => g.kind === 'equip').length}/3 equipamentos`)));
+    list.append(card); cards.push([card, hero]);
   }
-  for (const [key, d] of Object.entries(S.catalog.heroes)) {
-    if (owned.has(key)) continue;
-    list.append(h('article', { class: 'card hero-card locked' }, token(d.cls, d.el, d.rarity, 72, d.key),
+  const missing = editing ? [] : Object.entries(S.catalog.heroes).filter(([key, d]) => !owned.has(key) && !d.limited
+    && (!F.rarity || d.rarity === F.rarity) && (!F.el || d.el === F.el) && (!F.region || d.region === F.region) && (!F.cls || d.cls === F.cls))
+    .sort((a, b) => b[1].rarity - a[1].rarity);
+  for (const [, d] of missing) {
+    const card = h('article', { class: 'card hero-card locked', onclick: () => go('guia', { guideView: 'herois', guideHero: d.key }) }, token(d.cls, d.el, d.rarity, 72, d.key),
       h('div', { class: 'info' }, h('div', { class: 'name' }, d.name), h('div', { class: 'row' }, stars(d.rarity), elTag(d.el)),
-        h('div', { class: 'muted' }, 'Ainda não encontrado. Aparece na Invocação.'))));
+        h('div', { class: 'muted' }, 'Ainda não encontrado. Aparece na Invocação. Toque para ver no Guia.')));
+    list.append(card); cards.push([card, d]);
   }
   main.append(list);
+  applySearch();
+  if (!cards.length) list.append(h('p', { class: 'muted center' }, 'Nenhum herói com esses filtros.'));
 }
 
 function statGrid(s, base) {

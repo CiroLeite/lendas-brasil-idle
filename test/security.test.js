@@ -140,3 +140,29 @@ test('abrir a tela de configuração de novo mantém a mesma chave', async () =>
   const code = await totpAt(a, Math.floor((Date.now() - 50000) / 30000));
   assert.equal((await api('POST', '/api/admin/mfa/verify', { code })).status, 200);
 });
+
+test('pausa temporária das 2 etapas vale só para a conta do dono e acaba sozinha', async () => {
+  const { MFA_PAUSED_UNTIL, mfaPaused } = await import('../src/auth.js');
+  assert.ok(!mfaPaused(MFA_PAUSED_UNTIL), 'acaba no prazo');
+  assert.ok(MFA_PAUSED_UNTIL - Date.parse('2026-12-04T00:00:00Z') < 5 * 86400000, 'pausa curta');
+  const env = { DB: createDb() };
+  const dono = client(env), outro = client(env, '2.2.2.2');
+  await dono('POST', '/api/register', { username: 'cirok4', password: 'umaSenhaBoa9' });
+  await outro('POST', '/api/register', { username: 'outroadm', password: 'umaSenhaBoa9' });
+  env.DB.raw.exec('UPDATE users SET is_admin = 1');
+  const pausado = mfaPaused();
+  assert.equal((await dono('GET', '/api/admin/players')).status, pausado ? 200 : 403);
+  assert.equal((await outro('GET', '/api/admin/players')).status, 403, 'outro ADM continua precisando do código');
+});
+
+test('migração 0013 dá todos os heróis à conta do dono e a mais ninguém', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { HEROES } = await import('../src/game/data.js');
+  const env = { DB: createDb() };
+  await client(env)('POST', '/api/register', { username: 'cirok4', password: 'umaSenhaBoa9' });
+  await client(env, '3.3.3.3')('POST', '/api/register', { username: 'qualquer', password: 'umaSenhaBoa9' });
+  env.DB.raw.exec(readFileSync('migrations/0013_owner_all_heroes.sql', 'utf8'));
+  const n = u => env.DB.raw.prepare('SELECT COUNT(*) AS n FROM heroes h JOIN users x ON x.id = h.user_id WHERE x.username = ?').get(u).n;
+  assert.equal(n('cirok4'), Object.keys(HEROES).length);
+  assert.ok(n('qualquer') < 10);
+});
