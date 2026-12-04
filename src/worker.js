@@ -14,8 +14,11 @@ import { rollMany, secureRandom } from './game/gacha.js';
 import { pendingIdle, applyXp, publicHero, heroFull, powerOf, maxLevelOf } from './game/player.js';
 import { POWER_TABLE } from './game/power-table.js';
 import { GUIDE } from './game/guide.js';
-import { track, routineView, claimRoutine } from './game/routine.js';
+import { track, routineView, claimRoutine, weekKey } from './game/routine.js';
 import { teamStats, teamBonuses, SYNERGIES } from './game/team.js';
+import { TOWER, towerEnemies, towerReward, towerRecPower, towerSeason, weeklyBoss, freshEvents, BOSS_TRIES_PER_DAY, BOSS_TIERS } from './game/events.js';
+import { nextResets, rewardValue } from './game/routine.js';
+import { BOSS_LORE } from './game/lore.js';
 import ADMIN_PANEL from './admin/panel.txt';
 import {
   STATS, SETS, STICKERS, DUNGEONS, DUNGEON_FLOORS, DUNGEON_COST, ENERGY_MAX, ENERGY_REGEN_MS, INVENTORY_MAX,
@@ -261,11 +264,13 @@ async function commit(db, p, stmts) {
   const upd = db.prepare(
     `UPDATE players SET gold = ?, patacas = ?, stage_max = ?, farm_stage = ?, last_claim = ?, last_fight = ?, party = ?,
      pity5 = ?, novato_pulls = ?, novato_got5 = ?, total_pulls = ?, minerio = ?, protecao = ?, energy = ?, energy_at = ?,
-     dungeon_max = ?, fitas = ?, routine = ?, version = version + 1
+     dungeon_max = ?, fitas = ?, routine = ?, tower_season = ?, tower_best = ?, tower_at = ?,
+     boss_week = ?, boss_best = ?, boss_day = ?, boss_tries = ?, boss_tiers = ?, version = version + 1
      WHERE user_id = ? AND version = ?`
   ).bind(p.gold, p.patacas, p.stage_max, p.farm_stage, p.last_claim, p.last_fight, JSON.stringify(p.party),
     p.pity5, p.novato_pulls, p.novato_got5, p.total_pulls, p.minerio, p.protecao, p.energy, p.energy_at,
-    JSON.stringify(p.dungeon_max), p.fitas, JSON.stringify(p.routine), p.user_id, p.version);
+    JSON.stringify(p.dungeon_max), p.fitas, JSON.stringify(p.routine), p.tower_season, p.tower_best, p.tower_at,
+    p.boss_week, p.boss_best, p.boss_day, p.boss_tries, p.boss_tiers, p.user_id, p.version);
   const res = await db.batch([...stmts, upd]);
   if (!res[res.length - 1].meta.changes) throw new HttpError(409, 'Outra ação estava em andamento. Tente de novo.');
   p.version++;
@@ -320,6 +325,11 @@ function teamView(keys) {
   const t = teamBonuses(keys);
   return { leader: t.leader && { key: t.leader.key, name: t.leader.name, desc: t.leader.desc },
     synergies: SYNERGIES.filter(x => t.synergies.includes(x.id)) };
+}
+
+function towerResetAt(now) {
+  const d = new Date(now - 3 * 3600000);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) + 3 * 3600000;
 }
 
 function goldPerMin(p) {
@@ -835,6 +845,106 @@ const ROUTES = {
     await commit(db, ctx.p, stmts);
     const me = target.id === admin.id ? stateView(await loadPlayer(db, admin.id), admin, Date.now()) : null;
     return json({ ok: true, changed, target: target.username, state: me });
+  },
+
+  // ---------- Serra do Roncador (torre) ----------
+  async 'GET /api/tower'(request, env) {
+    const user = await requireUser(request, env);
+    const ctx = await loadPlayer(env.DB, user.id);
+    const now = Date.now();
+    const p = freshEvents(ctx.p, now);
+    const f = p.tower_best + 1;
+    const enemies = towerEnemies(f);
+    return json({ name: TOWER.name, desc: TOWER.desc, season: p.tower_season, best: p.tower_best, floor: f, boss: f % 10 === 0,
+      enemies, recPower: towerRecPower(f, POWER_TABLE.stages), winChance: winChance(ctx, enemies),
+      reward: towerReward(f, goldPerMin(p)), resetsAt: towerResetAt(now), unlocked: p.stage_max >= 30 });
+  },
+
+  async 'POST /api/tower'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { floor } = await readBody(request);
+    const ctx = await loadPlayer(db, user.id);
+    const now = Date.now();
+    const p = freshEvents(ctx.p, now);
+    if (p.stage_max < 30) throw new HttpError(400, 'A Serra do Roncador abre depois do estágio 30.');
+    if (floor !== p.tower_best + 1) throw new HttpError(400, 'Suba um patamar de cada vez.');
+    fightCooldown(p, now);
+    const party = partyForBattle(ctx);
+    if (!party.length) throw new HttpError(400, 'Monte uma party primeiro.');
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const battle = simulate(buildParty(party), buildEnemies(towerEnemies(floor)), seed);
+    p.last_fight = now;
+    let reward = null;
+    if (battle.win) {
+      reward = towerReward(floor, goldPerMin(p));
+      p.tower_best = floor; p.tower_at = now;
+      p.fitas += reward.fitas; p.gold += reward.gold; p.patacas += reward.patacas;
+    }
+    await commit(db, p, []);
+    return json({ win: battle.win, units: battle.units, log: battle.log, reward, state: stateView(await loadPlayer(db, user.id), user, now) });
+  },
+
+  // ---------- Chefe da Semana ----------
+  async 'GET /api/boss'(request, env) {
+    const user = await requireUser(request, env);
+    const ctx = await loadPlayer(env.DB, user.id);
+    const now = Date.now();
+    const p = freshEvents(ctx.p, now);
+    const b = weeklyBoss(now);
+    return json({ key: b.key, name: b.name, el: b.el, lore: BOSS_LORE[b.key] || '', triesLeft: BOSS_TRIES_PER_DAY - p.boss_tries,
+      triesPerDay: BOSS_TRIES_PER_DAY, best: p.boss_best, tiers: BOSS_TIERS.map((t, i) => ({ dmg: t.dmg, reward: rewardValue(t.reward, 0), got: i < p.boss_tiers })),
+      resets: nextResets(now), unlocked: p.stage_max >= 20 });
+  },
+
+  async 'POST /api/boss'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const ctx = await loadPlayer(db, user.id);
+    const now = Date.now();
+    const p = freshEvents(ctx.p, now);
+    if (p.stage_max < 20) throw new HttpError(400, 'O Chefe da Semana abre depois do estágio 20.');
+    if (p.boss_tries >= BOSS_TRIES_PER_DAY) throw new HttpError(400, 'Suas tentativas de hoje acabaram. Volte amanhã!');
+    fightCooldown(p, now);
+    const party = partyForBattle(ctx);
+    if (!party.length) throw new HttpError(400, 'Monte uma party primeiro.');
+    const b = weeklyBoss(now);
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const battle = simulate(buildParty(party), buildEnemies([b.enemy]), seed);
+    p.last_fight = now;
+    p.boss_tries++;
+    const damage = battle.damage;
+    const paid = { gold: Math.round(goldPerMin(p) * 15), fitas: 2 };
+    if (damage > p.boss_best) p.boss_best = damage;
+    const tiers = [];
+    while (p.boss_tiers < BOSS_TIERS.length && p.boss_best >= BOSS_TIERS[p.boss_tiers].dmg) {
+      const t = BOSS_TIERS[p.boss_tiers++];
+      tiers.push(t.dmg);
+      for (const [k, v] of Object.entries(t.reward)) paid[k] = (paid[k] || 0) + v;
+    }
+    for (const [k, v] of Object.entries(paid)) p[k] += v;
+    await commit(db, p, []);
+    return json({ damage, best: p.boss_best, tiers, paid, units: battle.units, log: battle.log,
+      state: stateView(await loadPlayer(db, user.id), user, now) });
+  },
+
+  async 'GET /api/ranking'(request, env, url) {
+    const user = await requireUser(request, env);
+    const type = url.searchParams.get('type');
+    const now = Date.now();
+    let rows, me;
+    if (type === 'tower') {
+      const season = towerSeason(now);
+      rows = await env.DB.prepare(`SELECT u.username AS name, p.tower_best AS score FROM players p JOIN users u ON u.id = p.user_id
+        WHERE p.tower_season = ? AND p.tower_best > 0 AND u.is_admin = 0 ORDER BY p.tower_best DESC, p.tower_at ASC LIMIT 50`).bind(season).all();
+      me = await env.DB.prepare('SELECT tower_best AS score FROM players WHERE user_id = ? AND tower_season = ?').bind(user.id, season).first();
+    } else if (type === 'boss') {
+      const week = weekKey(now);
+      rows = await env.DB.prepare(`SELECT u.username AS name, p.boss_best AS score FROM players p JOIN users u ON u.id = p.user_id
+        WHERE p.boss_week = ? AND p.boss_best > 0 AND u.is_admin = 0 ORDER BY p.boss_best DESC LIMIT 50`).bind(week).all();
+      me = await env.DB.prepare('SELECT boss_best AS score FROM players WHERE user_id = ? AND boss_week = ?').bind(user.id, week).first();
+    } else throw new HttpError(400, 'Ranking inválido.');
+    return json({ type, top: rows.results, me: me?.score || 0, you: user.username });
   },
 
   // ---------- Rotina: missões, metas e presente de login ----------

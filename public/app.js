@@ -127,7 +127,7 @@ async function act(fn) {
 }
 
 function setState(st) { S.state = st; S.fetchedAt = Date.now(); }
-function go(tab, extra = {}) { Object.assign(S, { tab, partyEdit: null, heroDetail: null, picker: null, itemDetail: null, sellArmed: null, guideHero: null, stickerSel: null }, extra); render(); window.scrollTo(0, 0); }
+function go(tab, extra = {}) { Object.assign(S, { tab, partyEdit: null, heroDetail: null, picker: null, itemDetail: null, sellArmed: null, guideHero: null, stickerSel: null, challenge: null, ranking: null }, extra); render(); window.scrollTo(0, 0); }
 
 function describeDrops(drops) {
   const parts = [];
@@ -335,9 +335,10 @@ function openStage(n) {
 }
 
 function viewCampanha(main) {
-  main.append(segmented([['campanha', 'Campanha'], ['masmorras', 'Masmorras']], S.campView, k => { S.campView = k; render(); }));
+  main.append(segmented([['campanha', 'Campanha'], ['masmorras', 'Masmorras'], ['desafios', 'Desafios']], S.campView, k => { S.campView = k; render(); }));
   main.append(teamPower());
   if (S.campView === 'masmorras') return viewMasmorras(main);
+  if (S.campView === 'desafios') return viewDesafios(main);
   const st = S.state;
   for (const r of S.catalog.regions) {
     const open = st.stageMax + 1 >= r.from;
@@ -386,6 +387,60 @@ function stagePanel() {
         const r = await api('POST', '/api/farm', { stage: n });
         setState(r.state); toast(`A party agora farma no estágio ${n}.`); render();
       }) }, st.farmStage === n ? 'Farmando aqui' : 'Farmar aqui') : null));
+}
+
+// ---------- Desafios: Serra do Roncador, Chefe da Semana e rankings ----------
+async function loadChallenges() {
+  const [tower, boss] = await Promise.all([api('GET', '/api/tower'), api('GET', '/api/boss')]);
+  S.challenge = { tower, boss };
+  if (S.tab === 'campanha' && S.campView === 'desafios') render();
+}
+function viewDesafios(main) {
+  if (!S.challenge) { main.append(h('p', { class: 'muted center' }, 'Carregando…')); act(loadChallenges); return; }
+  const { tower: t, boss: b } = S.challenge;
+  const days = at => { const ms = at - Date.now(); return ms > 86400000 ? `${Math.floor(ms / 86400000)} d` : `${Math.floor(ms / 3600000)} h`; };
+  main.append(
+    h('section', { class: 'card' },
+      h('div', { class: 'row spread' }, h('h2', {}, t.name), h('span', { class: 'tag' }, `Recorde do mês: ${t.best}`)),
+      h('p', { class: 'muted lore' }, t.desc),
+      !t.unlocked ? h('p', {}, h('b', {}, 'Abre depois do estágio 30 da campanha.')) : [
+        h('h3', {}, `Patamar ${t.floor}${t.boss ? ' · chefe' : ''}`),
+        h('div', { class: 'enemy-row' }, t.enemies.map(e => h('div', { class: 'enemy' }, svg(enemySvg(e.el, e.boss, 46)), h('small', {}, e.name)))),
+        powerBox(t.recPower, t.winChance),
+        h('p', {}, h('b', {}, 'Primeira vitória: '), rewardText(Object.fromEntries(Object.entries(t.reward).filter(([, v]) => v)))),
+        h('button', { class: 'btn red block', onclick: () => act(async () => {
+          const r = await api('POST', '/api/tower', { floor: t.floor });
+          await playBattle(r, `${t.name} · patamar ${t.floor}`, r.win ? `Recompensa: ${rewardText(Object.fromEntries(Object.entries(r.reward).filter(([, v]) => v)))}` : null);
+          setState(r.state); S.challenge = null; render();
+        }) }, `Subir para o patamar ${t.floor}`)],
+      h('p', { class: 'muted' }, `A subida recomeça em ${days(t.resetsAt)} (dia 1º de cada mês) e as recompensas podem ser ganhas de novo.`),
+      h('button', { class: 'btn ghost small', onclick: () => showRanking('tower') }, 'Ranking da Serra')),
+    h('section', { class: 'card' },
+      h('div', { class: 'row spread' }, h('h2', {}, `Chefe da Semana: ${b.name}`), elTag(b.el)),
+      h('p', { class: 'muted lore' }, b.lore),
+      h('p', {}, 'Ele não cai: o objetivo é causar o máximo de dano antes da party ser derrotada (ou a luta acabar). Cada tentativa rende ouro e Fitas, e os marcos de dano da semana pagam patacas.'),
+      !b.unlocked ? h('p', {}, h('b', {}, 'Abre depois do estágio 20 da campanha.')) : [
+        h('div', { class: 'row spread' }, h('span', {}, h('b', {}, 'Seu melhor: '), fmt(b.best)), h('span', { class: 'muted' }, `Tentativas hoje: ${b.triesLeft}/${b.triesPerDay}`)),
+        h('div', { class: 'tiers' }, b.tiers.map(x => h('div', { class: `tier ${x.got ? 'got' : ''}` }, h('b', {}, fmt(x.dmg)), h('small', {}, rewardText(x.reward))))),
+        h('button', { class: 'btn red block', disabled: b.triesLeft < 1, onclick: () => act(async () => {
+          const r = await api('POST', '/api/boss');
+          await playBattle(r, `Chefe da Semana · ${b.name}`, `Dano causado: ${fmt(r.damage)}${r.tiers.length ? ` · ${r.tiers.length} marco(s) alcançado(s)!` : ''} · ${rewardText(r.paid)}`);
+          setState(r.state); S.challenge = null; render();
+        }) }, b.triesLeft ? 'Enfrentar' : 'Volte amanhã')],
+      h('p', { class: 'muted' }, `Novo chefe e ranking zerado em ${days(b.resets.week)} (segunda-feira).`),
+      h('button', { class: 'btn ghost small', onclick: () => showRanking('boss') }, 'Ranking do Chefe')),
+    ...(S.ranking ? [rankingCard(S.ranking)] : []));
+}
+function showRanking(type) {
+  act(async () => { S.ranking = await api('GET', `/api/ranking?type=${type}`); render(); });
+}
+function rankingCard(rk) {
+  const unit = rk.type === 'tower' ? 'patamar' : 'dano';
+  return h('section', { class: 'card ranking' },
+    h('div', { class: 'row spread' }, h('h3', {}, rk.type === 'tower' ? 'Ranking da Serra (mês)' : 'Ranking do Chefe (semana)'),
+      h('button', { class: 'btn ghost tiny', onclick: () => { S.ranking = null; render(); } }, 'Fechar')),
+    rk.top.length ? h('ol', {}, rk.top.map(r => h('li', { class: r.name === rk.you ? 'me' : '' }, h('span', {}, r.name), h('b', {}, fmt(r.score))))) : h('p', { class: 'muted' }, 'Ninguém pontuou ainda. Seja o primeiro!'),
+    h('p', { class: 'muted' }, `Você: ${fmt(rk.me)} (${unit}). Contas de ADM ficam fora do ranking.`));
 }
 
 function fight(n) {
@@ -521,10 +576,10 @@ function playBattle(r, title, summary) {
       const other = describeDrops(drops.filter(d => d.type !== 'item' && d.type !== 'sticker'));
       const anyWin = r.win || (r.results && r.results.some(Boolean));
       root.append(h('div', { class: 'result' }, h('div', { class: 'card' },
-        h('h2', {}, r.win ? 'Vitória!' : 'Derrota'),
+        h('h2', {}, r.damage != null ? 'Fim da luta' : r.win ? 'Vitória!' : 'Derrota'),
         summary ? h('p', {}, summary) : null,
         rw && r.win ? h('p', {}, rw.firstClear ? `Primeira vitória! +${fmt(rw.gold)} ouro e +${rw.patacas} patacas.` : `+${fmt(rw.gold)} ouro.`) : null,
-        !anyWin ? h('p', {}, 'A party precisa ficar mais forte: suba nível, equipe patuás e refine no ferreiro.') : null,
+        !anyWin && r.damage == null ? h('p', {}, 'A party precisa ficar mais forte: suba nível, equipe patuás e refine no ferreiro.') : null,
         itemDrops.length || stickerDrops.length ? h('div', { class: 'drops' },
           itemDrops.map(d => h('div', { class: 'drop' }, itemArt(d.item, 44), h('small', {}, d.item.kind === 'patua' ? d.item.rarityName : d.item.name.split(' ').slice(-1)[0]))),
           stickerDrops.map(d => { const c = S.catalog.stickers[d.key]; return h('div', { class: 'drop' }, svg(stickerSvg(c.el || 'sol', c.boss, true, 36)), h('small', {}, 'Figurinha')); })) : null,

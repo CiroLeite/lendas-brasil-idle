@@ -374,3 +374,13 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .team-info p { margin: 6px 0; font-size: 13px; line-height: 1.4; }
 .slot.lead { position: relative; }
 .crown { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; background: var(--ochre); border: 1.5px solid var(--ink); padding: 0 5px; border-radius: 3px; z-index: 1; }
+.enemy-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+.enemy { display: flex; flex-direction: column; align-items: center; width: 70px; text-align: center; font-size: 11px; line-height: 1.1; }
+.tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 8px 0; }
+.tier { border: 1.5px solid var(--ink); padding: 4px 2px; text-align: center; display: flex; flex-direction: column; font-size: 10px; background: var(--paper); }
+.tier b { font-size: 11px; }
+.tier.got { background: var(--ochre); }
+.ranking ol { margin: 6px 0; padding-left: 22px; }
+.ranking li { padding: 3px 0; border-bottom: 1px dotted var(--ink-2); }
+.ranking li span { display: inline-block; min-width: 60%; }
+.ranking li.me { font-weight: 800; }

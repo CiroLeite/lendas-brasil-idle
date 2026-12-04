@@ -320,5 +320,7 @@ export function simulate(allies, enemies, seed) {
     hit(u, pickTarget(u), 1.0, ev);
   }
 
-  return { win: winner === 'ally', units: snapshot, log, actions };
+  const foes = all.filter(u => u.side === 'enemy');
+  const damage = foes.reduce((t, u) => t + (u.maxHp - Math.max(0, u.hp)), 0);
+  return { win: winner === 'ally', units: snapshot, log, actions, damage };
 }

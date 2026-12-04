@@ -242,7 +242,7 @@ export function stageScale(n) {
   return Math.pow(1 + 0.1 * 29, 1.95) * Math.pow(LATE_GROWTH, (n - 30) / 40);
 }
 
-function mobsOf(region) { return Object.keys(MOBS).filter(k => MOBS[k].region === region); }
+export function mobsOf(region) { return Object.keys(MOBS).filter(k => MOBS[k].region === region); }
 
 // Masmorra: o andar 1 equivale ao estágio `from`, o andar 10 ao estágio `to`, com um guardião no meio.
 export function dungeonEnemies(d, floor) {
@@ -289,7 +289,7 @@ export function stageInfo(n) {
   };
 }
 
-function scaleMob(m, s) {
+export function scaleMob(m, s) {
   return { key: m.key, name: m.name, el: m.el, boss: !!m.boss, guardian: !!m.guardian,
     hp: Math.round(m.hp * s * 1.5), atk: Math.round(m.atk * Math.pow(s, 0.75) * 1.3), def: Math.round(m.def * Math.sqrt(s)), spd: m.spd };
 }
