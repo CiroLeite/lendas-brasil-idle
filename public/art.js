@@ -51,14 +51,24 @@ function rays(color, n = 16) {
   return s;
 }
 
-export function heroSvg(cls, el, rarity = 3, size = 64) {
+let clipSeq = 0;
+// sprite: chave do herói com pixel art pronta (public/sprites/h/<chave>.png, 2 quadros de 32×32 lado a lado).
+export function heroSvg(cls, el, rarity = 3, size = 64, sprite = null) {
   const c = EL[el] || '#999';
   const ring = rarity >= 5 ? '#e9a23b' : rarity === 4 ? '#c8361f' : INK;
+  const id = `hc${++clipSeq}`;
+  // o sprite (32 px) é desenhado em 40 px dentro do anel; a animação troca os 2 quadros (respiração)
+  const inner = sprite
+    ? `<clipPath id="${id}"><circle cx="32" cy="32" r="23"/></clipPath>
+       <g clip-path="url(#${id})"><image href="/sprites/h/${sprite}.png" x="8" y="5" width="96" height="48" preserveAspectRatio="none" image-rendering="pixelated">
+         <animate attributeName="x" values="8;-40" dur="1s" calcMode="discrete" repeatCount="indefinite"/></image></g>`
+    : (GLYPHS[cls] || '');
+  const [r1, r2] = sprite ? [26.5, 23] : [22, 18];
   return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
     ${rays(rarity >= 4 ? ring : INK, rarity >= 5 ? 24 : 16)}
-    <circle cx="32" cy="32" r="22" fill="${c}" stroke="${ring}" stroke-width="3.5"/>
-    <circle cx="32" cy="32" r="18" fill="${PAPER}" stroke="${INK}" stroke-width="1.5"/>
-    ${GLYPHS[cls] || ''}
+    <circle cx="32" cy="32" r="${r1}" fill="${c}" stroke="${ring}" stroke-width="3.5"/>
+    <circle cx="32" cy="32" r="${r2}" fill="${PAPER}" stroke="${INK}" stroke-width="1.5"/>
+    ${inner}
   </svg>`;
 }
 

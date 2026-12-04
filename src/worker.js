@@ -480,7 +480,7 @@ const ROUTES = {
     return json({
       elements: ELEMENTS,
       classes: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, { name: c.name, role: c.role, skill: c.skill }])),
-      heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio, region: h.region, limited: !!h.limited }])),
+      heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { key: k, name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio, region: h.region, limited: !!h.limited }])),
       maps: MAPS,
       regions: REGIONS,
       guide: GUIDE,

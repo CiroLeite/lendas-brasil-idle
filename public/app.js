@@ -2,6 +2,7 @@
 // Nenhuma regra de jogo (chance, dano, recompensa) é decidida aqui.
 import { heroSvg, enemySvg, patuaSvg, equipSvg, stickerSvg, ICONS } from './art.js';
 import { qrSvg } from './qr.js';
+import { HERO_SPRITE_KEYS } from './sprites/index.js';
 
 const S = {
   catalog: null, state: null, fetchedAt: 0, tab: 'base', busy: false,
@@ -45,7 +46,7 @@ const heroStars = hero => h('span', { class: 'stars' }, '★'.repeat(hero.rarity
   hero.awaken ? h('span', { class: 'awk', title: `Desperto ${hero.awaken}/5` }, `D${hero.awaken}`) : null);
 const elTag = el => h('span', { class: `el-tag el-${el}` }, S.catalog.elements[el].name);
 const bar = (pct, cls = '') => h('div', { class: `bar ${cls}` }, h('span', { width: `${Math.max(0, Math.min(100, pct))}%` }));
-const token = (cls, el, rarity, size) => h('span', { class: 'token', html: heroSvg(cls, el, rarity, size) });
+const token = (cls, el, rarity, size, key) => h('span', { class: 'token', html: heroSvg(cls, el, rarity, size, HERO_SPRITE_KEYS.has(key) ? key : null) });
 const svg = html => h('span', { class: 'token', html });
 const pct = x => `${Math.round(x * 100)}%`;
 function statLine(s, v) {
@@ -309,7 +310,7 @@ function tacticsCard() {
       h('div', { class: 'comp-team' }, st.party.map(k => {
         const d = S.catalog.heroes[k], on = t.back.includes(k);
         return h('button', { class: `comp-hero ${on ? 'focus' : ''}`, onclick: () => save({ back: on ? t.back.filter(x => x !== k) : [...t.back, k].slice(-2) }) },
-          token(d.cls, d.el, d.rarity, 40), h('small', {}, d.short), h('small', { class: 'muted' }, on ? 'atrás' : 'na frente'));
+          token(d.cls, d.el, d.rarity, 40, d.key), h('small', {}, d.short), h('small', { class: 'muted' }, on ? 'atrás' : 'na frente'));
       }))),
     h('p', { class: 'muted' }, 'Quem fica atrás é atacado bem menos vezes. Deixe curas e atacantes frágeis atrás; tanques sempre na frente.'));
 }
@@ -362,7 +363,7 @@ function viewBase(main) {
       h('div', { class: 'party' }, [0, 1, 2, 3].map(i => {
         const hero = partyHeroes[i];
         if (!hero) return h('div', { class: 'slot' }, h('div', { class: 'slot empty' }, '+'));
-        return h('button', { class: `slot plain ${i === 0 ? 'lead' : ''}`, onclick: () => go('herois', { heroDetail: hero.key }) }, i === 0 ? h('span', { class: 'crown' }, 'Líder') : null, token(hero.cls, hero.el, hero.rarity, 64),
+        return h('button', { class: `slot plain ${i === 0 ? 'lead' : ''}`, onclick: () => go('herois', { heroDetail: hero.key }) }, i === 0 ? h('span', { class: 'crown' }, 'Líder') : null, token(hero.cls, hero.el, hero.rarity, 64, hero.key),
           h('div', { class: 'lv' }, `Nv ${hero.level}`), h('div', {}, hero.short), h('div', { class: 'pw' }, `⚔ ${fmt(hero.power)}`));
       })),
       st.team.leader ? teamInfo(st.team.leader, st.team.synergies) : null,
@@ -587,7 +588,7 @@ function playBattle(r, title, summary) {
     const mk = u => {
       const hp = bar(100), g = bar(0, 'g');
       const el = h('div', { class: `bu ${u.side}` },
-        h('span', { class: 'token', html: u.side === 'ally' ? heroSvg(u.cls, u.el, S.catalog.heroes[u.key]?.rarity || 3, 58) : enemySvg(u.el, u.boss, 58) }),
+        h('span', { class: 'token', html: u.side === 'ally' ? heroSvg(u.cls, u.el, S.catalog.heroes[u.key]?.rarity || 3, 58, HERO_SPRITE_KEYS.has(u.key) ? u.key : null) : enemySvg(u.el, u.boss, 58) }),
         h('div', { class: 'nm' }, u.name), hp, u.side === 'ally' ? g : null);
       nodes[u.id] = { el, hp, g, max: u.maxHp };
       return el;
@@ -665,7 +666,7 @@ function viewHerois(main) {
       h('p', { class: 'muted' }, `Toque nos heróis para escolher até 4 (${editing.length}/4). O primeiro é o líder.`),
       editing.length ? h('div', { class: 'edit-order' }, editing.map((k, i) => {
         const d = S.catalog.heroes[k];
-        return h('div', { class: `edit-slot ${i === 0 ? 'lead' : ''}` }, token(d.cls, d.el, d.rarity, 44), h('small', {}, d.short),
+        return h('div', { class: `edit-slot ${i === 0 ? 'lead' : ''}` }, token(d.cls, d.el, d.rarity, 44, d.key), h('small', {}, d.short),
           i === 0 ? h('span', { class: 'tag' }, 'Líder')
             : h('button', { class: 'btn ghost tiny', onclick: () => { editing.splice(i, 1); editing.unshift(k); render(); } }, 'Fazer líder'));
       })) : null,
@@ -694,7 +695,7 @@ function viewHerois(main) {
       render();
     } },
       inParty ? h('span', { class: 'pill' }, 'Na party') : null,
-      token(hero.cls, hero.el, hero.rarity, 72),
+      token(hero.cls, hero.el, hero.rarity, 72, hero.key),
       h('div', { class: 'info' },
         h('div', { class: 'row spread' }, h('div', { class: 'name' }, hero.name), h('span', { class: 'pw big' }, `⚔ ${fmt(hero.power)}`)),
         h('div', { class: 'row' }, heroStars(hero), elTag(hero.el), h('span', { class: 'muted' }, `${hero.clsName} · ${hero.role}`)),
@@ -704,7 +705,7 @@ function viewHerois(main) {
   }
   for (const [key, d] of Object.entries(S.catalog.heroes)) {
     if (owned.has(key)) continue;
-    list.append(h('article', { class: 'card hero-card locked' }, token(d.cls, d.el, d.rarity, 72),
+    list.append(h('article', { class: 'card hero-card locked' }, token(d.cls, d.el, d.rarity, 72, d.key),
       h('div', { class: 'info' }, h('div', { class: 'name' }, d.name), h('div', { class: 'row' }, stars(d.rarity), elTag(d.el)),
         h('div', { class: 'muted' }, 'Ainda não encontrado. Aparece na Invocação.'))));
   }
@@ -738,7 +739,7 @@ function compCard(id, focus) {
       const d = S.catalog.heroes[k];
       return h('button', { class: `plain comp-hero ${k === focus ? 'focus' : ''} ${owned.has(k) ? '' : 'missing'}`, title: d.name,
         onclick: () => go('guia', { guideView: 'herois', guideHero: k }) },
-        token(d.cls, d.el, d.rarity, 44), h('small', {}, d.short));
+        token(d.cls, d.el, d.rarity, 44, d.key), h('small', {}, d.short));
     })),
     h('p', {}, c.why),
     c.swap ? h('p', { class: 'muted' }, h('b', {}, 'Trocas: '), c.swap) : null);
@@ -834,7 +835,7 @@ function viewHeroDetail(main) {
   main.append(
     h('button', { class: 'btn ghost small back', onclick: () => { S.heroDetail = null; render(); } }, '← Heróis'),
     h('section', { class: 'card' },
-      h('div', { class: 'row' }, token(hero.cls, hero.el, hero.rarity, 84),
+      h('div', { class: 'row' }, token(hero.cls, hero.el, hero.rarity, 84, hero.key),
         h('div', { class: 'grow' }, h('h2', {}, hero.name), h('div', { class: 'row' }, heroStars(hero), elTag(hero.el)),
           h('div', { class: 'muted' }, `${hero.clsName} · ${hero.role} · Nv ${hero.level}/${hero.maxLevel}`),
           h('div', { class: 'pw big' }, `Poder ⚔ ${fmt(hero.power)}`))),
@@ -1087,7 +1088,7 @@ function viewGuia(main) {
       const k = S.guideHero, d = S.catalog.heroes[k];
       const owned = S.state.heroes.find(x => x.key === k);
       main.append(h('button', { class: 'btn ghost small back', onclick: () => { S.guideHero = null; render(); } }, '← Todos os heróis'),
-        h('section', { class: 'card' }, h('div', { class: 'row' }, token(d.cls, d.el, d.rarity, 84),
+        h('section', { class: 'card' }, h('div', { class: 'row' }, token(d.cls, d.el, d.rarity, 84, d.key),
           h('div', { class: 'grow' }, h('h2', {}, d.name), h('div', { class: 'row' }, stars(d.rarity), elTag(d.el)),
             h('div', { class: 'muted' }, `${S.catalog.classes[d.cls].name} · ${S.catalog.regions.find(r => r.id === d.region)?.name || ''}`),
             d.limited ? h('div', {}, h('span', { class: 'tag limited' }, `Edição limitada · ${(S.catalog.gacha.limited[k].rate * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}% por invocação`)) : null,
@@ -1100,7 +1101,7 @@ function viewGuia(main) {
       if (!list.length) continue;
       main.append(h('section', { class: 'card' }, h('h3', {}, r.name),
         h('div', { class: 'guide-heroes' }, list.map(([k, d]) => h('button', { class: 'plain guide-hero', onclick: () => { S.guideHero = k; render(); window.scrollTo(0, 0); } },
-          token(d.cls, d.el, d.rarity, 56), h('b', {}, d.short), h('small', { class: 'muted' }, S.catalog.classes[d.cls].name), stars(d.rarity))))));
+          token(d.cls, d.el, d.rarity, 56, d.key), h('b', {}, d.short), h('small', { class: 'muted' }, S.catalog.classes[d.cls].name), stars(d.rarity))))));
     }
     return;
   }
@@ -1118,7 +1119,7 @@ function viewGuia(main) {
         list('Dança', c.danca), list('Artes', c.artes), list('Jeito de falar', c.fala)),
       h('section', { class: 'card' }, h('h3', {}, 'Heróis desta região'),
         h('div', { class: 'guide-heroes' }, heroes.map(([k, d]) => h('button', { class: 'plain guide-hero', onclick: () => { S.guideView = 'herois'; S.guideHero = k; render(); window.scrollTo(0, 0); } },
-          token(d.cls, d.el, d.rarity, 52), h('b', {}, d.short), stars(d.rarity))))),
+          token(d.cls, d.el, d.rarity, 52, d.key), h('b', {}, d.short), stars(d.rarity))))),
       h('section', { class: 'card' }, h('h3', {}, 'Festas no calendário do jogo'),
         h('p', { class: 'muted' }, 'Durante cada festa, o idle rende mais na região dela (as nacionais valem em todas) e alguns heróis ficam em destaque na Invocação.'),
         ...S.catalog.festas.filter(f => !f.region || f.region === rid).map(f => h('p', {}, h('b', {}, f.name, ' '),
@@ -1191,7 +1192,7 @@ function viewInvocar(main) {
       h('h2', {}, 'Resultado'),
       h('div', { class: 'results' }, S.summon.map((x, i) => {
         const d = S.catalog.heroes[x.hero_key];
-        const el = h('div', { class: `r r${x.rarity}` }, token(d.cls, d.el, d.rarity, 54), h('div', {}, d.short), stars(x.rarity),
+        const el = h('div', { class: `r r${x.rarity}` }, token(d.cls, d.el, d.rarity, 54, d.key), h('div', {}, d.short), stars(x.rarity),
           x.isNew ? h('div', { class: 'new' }, 'NOVO') : null, x.limited ? h('div', { class: 'new limited' }, 'LIMITADA!') : null);
         el.style.animationDelay = `${i * 90}ms`;
         return el;
@@ -1202,7 +1203,7 @@ function viewInvocar(main) {
   if (feat.length) main.append(h('section', { class: 'card festa-card' },
     h('div', { class: 'banner-ribbon' }, `Em destaque: ${st.festas.active.map(f => f.name).join(' e ')}`),
     h('p', {}, 'Durante a festa, metade das vezes que sair uma raridade, vem um destes heróis (se houver da mesma raridade):'),
-    h('div', { class: 'comp-team' }, feat.map(k => { const d = S.catalog.heroes[k]; return h('div', { class: 'comp-hero' }, token(d.cls, d.el, d.rarity, 44), h('small', {}, d.short), stars(d.rarity)); }))));
+    h('div', { class: 'comp-team' }, feat.map(k => { const d = S.catalog.heroes[k]; return h('div', { class: 'comp-hero' }, token(d.cls, d.el, d.rarity, 44, d.key), h('small', {}, d.short), stars(d.rarity)); }))));
   if (st.gacha.novatoOpen) {
     const left = st.gacha.novatoLimit - st.gacha.novatoPulls;
     main.append(h('section', { class: 'card summon-banner' },
