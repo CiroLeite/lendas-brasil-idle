@@ -199,7 +199,7 @@ function render() {
   const st = S.state;
   const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
   const main = h('main');
-  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader, guia: viewGuia })[S.tab](main);
+  ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader, guia: viewGuia, missoes: viewMissoes })[S.tab](main);
   app.replaceChildren(
     h('header', { class: 'topbar' },
       h('div', { class: 'brand' }, 'Brasilenda', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
@@ -223,6 +223,40 @@ function idleEstimate() {
   const elapsed = Math.min(st.idle.elapsed + (Date.now() - S.fetchedAt), st.idle.capMs);
   const minutes = st.stageMax ? Math.floor(elapsed / 60000) : 0;
   return { elapsed, minutes, gold: minutes * st.idle.rate.gold, xp: minutes * st.idle.rate.xp, minerio: Math.floor(minutes * st.idle.rate.minerio) };
+}
+
+const REWARD_NAMES = { patacas: 'patacas', gold: 'ouro', fitas: 'Fitas', minerio: 'minério', protecao: 'Pedra de Proteção' };
+const rewardText = rw => Object.entries(rw).map(([k, v]) => `${fmt(v)} ${REWARD_NAMES[k] || k}`).join(' · ');
+function claimRoutineBtn(kind, id) {
+  return act(async () => {
+    const r = await api('POST', '/api/routine/claim', id ? { kind, id } : { kind });
+    setState(r.state); toast(`Recebido: ${rewardText(r.paid)}`); render();
+  });
+}
+function timeLeft(at) {
+  const ms = Math.max(0, at - Date.now()), d = Math.floor(ms / 86400000), hh = Math.floor((ms % 86400000) / 3600000), mm = Math.floor((ms % 3600000) / 60000);
+  return d ? `${d} d ${hh} h` : `${hh} h ${mm} min`;
+}
+
+function viewMissoes(main) {
+  const rt = S.state.routine;
+  const row = (m, kind) => h('div', { class: `mission ${m.claimed ? 'done' : ''}` },
+    h('div', { class: 'grow' }, h('b', {}, m.name), h('small', { class: 'muted' }, rewardText(m.reward)),
+      m.goal ? h('div', { class: 'row' }, h('div', { class: 'grow' }, bar((m.have / m.goal) * 100, 'xp')), h('small', {}, `${m.have}/${m.goal}`)) : null),
+    m.claimed ? h('span', { class: 'tag' }, 'Recebido')
+      : h('button', { class: 'btn small', disabled: !(m.ready ?? m.have >= m.goal), onclick: () => claimRoutineBtn(kind, m.id) }, 'Receber'));
+  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'),
+    h('h2', { class: 'title' }, 'Missões'),
+    h('section', { class: 'card' }, h('div', { class: 'row spread' }, h('h3', {}, 'Do dia'), h('small', { class: 'muted' }, `renova em ${timeLeft(rt.resets.day)}`)),
+      ...rt.daily.map(m => row(m, 'daily')), row({ ...rt.dailyAll, id: undefined }, 'dailyAll')),
+    h('section', { class: 'card' }, h('div', { class: 'row spread' }, h('h3', {}, 'Da semana'), h('small', { class: 'muted' }, `renova em ${timeLeft(rt.resets.week)}`)),
+      ...rt.weekly.map(m => row(m, 'weekly'))),
+    h('section', { class: 'card' }, h('h3', {}, 'Presente de login'),
+      h('p', { class: 'muted' }, 'Um presente por dia, em ciclo de 7. Não precisa ser seguido: perdeu um dia, continua de onde parou.'),
+      h('div', { class: 'login-days' }, rt.login.rewards.map((rw, i) => h('div', { class: `login-day ${i + 1 === rt.login.next ? 'next' : ''}` },
+        h('b', {}, `Dia ${i + 1}`), h('small', {}, rewardText(rw))))),
+      rt.login.available ? h('button', { class: 'btn red block', onclick: () => claimRoutineBtn('login') }, 'Receber presente de hoje') : h('p', {}, 'Presente de hoje já recebido. Volte amanhã!')),
+    h('p', { class: 'muted center' }, 'O dia vira à meia-noite (horário de Brasília); a semana, na segunda-feira.'));
 }
 
 function viewBase(main) {
@@ -254,7 +288,15 @@ function viewBase(main) {
   clearInterval(idleTick);
   idleTick = setInterval(() => { if (document.body.contains(goldEl)) tick(); else clearInterval(idleTick); }, 1000);
 
+  const rt = st.routine;
+  const ready = rt.daily.filter(m => m.have >= m.goal && !m.claimed).length + rt.weekly.filter(m => m.have >= m.goal && !m.claimed).length
+    + (rt.dailyAll.ready && !rt.dailyAll.claimed ? 1 : 0);
   main.append(
+    rt.login.available ? h('section', { class: 'card gift' },
+      h('div', { class: 'grow' }, h('h3', {}, `Presente do dia ${rt.login.next} de 7`), h('span', {}, rewardText(rt.login.rewards[rt.login.next - 1]))),
+      h('button', { class: 'btn red', onclick: () => claimRoutineBtn('login') }, 'Receber')) : null,
+    h('button', { class: `btn block missions-btn ${ready ? 'has' : ''}`, onclick: () => go('missoes') },
+      `Missões do dia e da semana${ready ? ` · ${ready} para receber` : ''}`),
     h('section', { class: 'card' },
       h('div', { class: 'row spread' }, h('h2', {}, 'Sua party'), h('span', { class: 'muted' }, `Poder ${fmt(st.power)}`)),
       h('div', { class: 'party' }, [0, 1, 2, 3].map(i => {

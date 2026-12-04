@@ -357,3 +357,13 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .cost { display: flex; flex-direction: column; border: 1.5px solid var(--ink); padding: 4px 6px; background: var(--paper); }
 .cost.short b { color: #c0392b; }
 .release { align-items: center; gap: 8px; margin-top: 8px; }
+.gift { display: flex; align-items: center; gap: 10px; background: var(--ochre); }
+.gift h3 { margin: 0 0 2px; }
+.missions-btn { margin-bottom: 12px; }
+.missions-btn.has { background: var(--ochre); color: var(--ink); }
+.mission { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px dashed var(--ink-2); }
+.mission .grow { display: flex; flex-direction: column; gap: 3px; }
+.mission.done { opacity: .55; }
+.login-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 12px; }
+.login-day { border: 1.5px solid var(--ink); padding: 6px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; font-size: 12px; background: var(--paper); }
+.login-day.next { background: var(--ochre); border-width: 2.5px; }

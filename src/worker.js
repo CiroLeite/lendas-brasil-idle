@@ -14,6 +14,7 @@ import { rollMany, secureRandom } from './game/gacha.js';
 import { pendingIdle, applyXp, publicHero, heroFull, powerOf, maxLevelOf } from './game/player.js';
 import { POWER_TABLE } from './game/power-table.js';
 import { GUIDE } from './game/guide.js';
+import { track, routineView, claimRoutine, freshRoutine } from './game/routine.js';
 import ADMIN_PANEL from './admin/panel.txt';
 import {
   STATS, SETS, STICKERS, DUNGEONS, DUNGEON_FLOORS, DUNGEON_COST, ENERGY_MAX, ENERGY_REGEN_MS, INVENTORY_MAX,
@@ -164,6 +165,7 @@ async function loadPlayer(db, userId) {
   }
   p.party = JSON.parse(p.party);
   p.dungeon_max = JSON.parse(p.dungeon_max);
+  p.routine = JSON.parse(p.routine || '{}');
   const [heroes, items, stickers] = await Promise.all([
     db.prepare('SELECT * FROM heroes WHERE user_id = ? ORDER BY created_at').bind(userId).all(),
     db.prepare('SELECT * FROM items WHERE user_id = ? ORDER BY id').bind(userId).all(),
@@ -258,11 +260,11 @@ async function commit(db, p, stmts) {
   const upd = db.prepare(
     `UPDATE players SET gold = ?, patacas = ?, stage_max = ?, farm_stage = ?, last_claim = ?, last_fight = ?, party = ?,
      pity5 = ?, novato_pulls = ?, novato_got5 = ?, total_pulls = ?, minerio = ?, protecao = ?, energy = ?, energy_at = ?,
-     dungeon_max = ?, fitas = ?, version = version + 1
+     dungeon_max = ?, fitas = ?, routine = ?, version = version + 1
      WHERE user_id = ? AND version = ?`
   ).bind(p.gold, p.patacas, p.stage_max, p.farm_stage, p.last_claim, p.last_fight, JSON.stringify(p.party),
     p.pity5, p.novato_pulls, p.novato_got5, p.total_pulls, p.minerio, p.protecao, p.energy, p.energy_at,
-    JSON.stringify(p.dungeon_max), p.fitas, p.user_id, p.version);
+    JSON.stringify(p.dungeon_max), p.fitas, JSON.stringify(p.routine), p.user_id, p.version);
   const res = await db.batch([...stmts, upd]);
   if (!res[res.length - 1].meta.changes) throw new HttpError(409, 'Outra ação estava em andamento. Tente de novo.');
   p.version++;
@@ -306,7 +308,12 @@ function stateView(ctx, user, now) {
       rate: p.stage_max ? stageInfo(Math.min(p.farm_stage, p.stage_max)).rate : { gold: 0, xp: 0, minerio: 0, fitas: 0 } },
     gacha: { pity5: p.pity5, pityMax: PITY_5, novatoPulls: p.novato_pulls, novatoLimit: NOVATO_LIMIT,
       novatoOpen: !p.novato_got5 && p.novato_pulls < NOVATO_LIMIT },
+    routine: routineView(p, now, goldPerMin(p)),
   };
+}
+
+function goldPerMin(p) {
+  return stageInfo(Math.max(1, Math.min(p.farm_stage || 1, p.stage_max || 1))).rate.gold;
 }
 
 function partyForBattle(ctx) {
@@ -495,6 +502,7 @@ const ROUTES = {
     const now = Date.now();
     const { idle, stmts, levelUps, stickers } = idleStatements(db, ctx, now);
     if (idle.minutes < 1) throw new HttpError(400, 'Ainda não há nada para coletar.');
+    track(ctx.p, 'claim', 1, now);
     await commit(db, ctx.p, stmts);
     const fresh = await loadPlayer(db, user.id);
     return json({ claimed: { gold: idle.gold, xp: idle.xp, minerio: idle.minerio, fitas: idle.fitas, minutes: idle.minutes, stickers }, levelUps, state: stateView(fresh, user, now) });
@@ -551,6 +559,7 @@ const ROUTES = {
     const rewards = { gold: 0, patacas: 0, firstClear: false };
     const drop = dropCollector(db, ctx, now);
     if (battle.win) {
+      track(p, 'fight', 1, now);
       const first = stage > p.stage_max;
       if (first) {
         rewards.firstClear = true;
@@ -610,6 +619,7 @@ const ROUTES = {
       last = simulate(buildParty(party), buildEnemies(dungeonEnemies(d, floor)), seed);
       results.push(last.win);
       if (!last.win) break;
+      track(p, 'dungeon', 1, now);
       const setKey = d.sets[Math.floor(secureRandom() * d.sets.length)];
       drop.item(rollPatua(setKey, rollRarity(dungeonRarityWeights(floor))));
       drop.minerio(2 + floor);
@@ -661,6 +671,7 @@ const ROUTES = {
     if (ctx.p.gold < cost) throw new HttpError(400, 'Ouro insuficiente.');
     ctx.p.gold -= cost;
     const { item, changed } = upgradePatua(it);
+    track(ctx.p, 'forge', 1);
     await commit(db, ctx.p, [itemUpdate(db, ctx.p, item)]);
     return json({ changed, level: item.level, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
   },
@@ -688,6 +699,7 @@ const ROUTES = {
     else if (!useProtect) it.level = Math.max(0, it.level - refineLoss(target));
     const log = db.prepare(`INSERT INTO refine_log (user_id, item_id, target, success, protect, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${GUARD}`)
       .bind(p.user_id, it.id, target, success ? 1 : 0, useProtect ? 1 : 0, Date.now(), p.user_id, p.version);
+    track(p, 'forge', 1);
     await commit(db, p, [itemUpdate(db, p, it), log]);
     return json({ success, before, after: it.level, protected: useProtect, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
   },
@@ -815,6 +827,22 @@ const ROUTES = {
     return json({ ok: true, changed, target: target.username, state: me });
   },
 
+  // ---------- Rotina: missões, metas e presente de login ----------
+  async 'POST /api/routine/claim'(request, env) {
+    const user = await requireUser(request, env);
+    const db = env.DB;
+    const { kind, id } = await readBody(request);
+    if (!['daily', 'dailyAll', 'weekly', 'login'].includes(kind)) throw new HttpError(400, 'Pedido inválido.');
+    if (id !== undefined && typeof id !== 'string') throw new HttpError(400, 'Pedido inválido.');
+    const ctx = await loadPlayer(db, user.id);
+    const now = Date.now();
+    let paid;
+    try { paid = claimRoutine(ctx.p, kind, id, now, goldPerMin(ctx.p)); }
+    catch (e) { throw new HttpError(400, e.message); }
+    await commit(db, ctx.p, []);
+    return json({ paid, state: stateView(await loadPlayer(db, user.id), user, now) });
+  },
+
   // ---------- Evolução, despertar e liberação de cópias ----------
   async 'POST /api/hero/evolve'(request, env) {
     const user = await requireUser(request, env);
@@ -829,6 +857,7 @@ const ROUTES = {
     if (ctx.p.fitas < cost.fitas) throw new HttpError(400, 'Fitas insuficientes.');
     if (ctx.p.gold < cost.gold) throw new HttpError(400, 'Ouro insuficiente.');
     ctx.p.fitas -= cost.fitas; ctx.p.gold -= cost.gold;
+    track(ctx.p, 'grow', 1);
     await commit(db, ctx.p, [db.prepare(`UPDATE heroes SET stars = ? WHERE user_id = ? AND hero_key = ? AND ${GUARD}`)
       .bind(stars + 1, user.id, h.hero_key, user.id, ctx.p.version)]);
     return json({ ok: true, stars: stars + 1, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
@@ -847,6 +876,7 @@ const ROUTES = {
     if (h.dupes < copies) throw new HttpError(400, 'Precisa de uma cópia repetida desse herói (vem da Invocação).');
     if (ctx.p.gold < gold) throw new HttpError(400, 'Ouro insuficiente.');
     ctx.p.gold -= gold;
+    track(ctx.p, 'grow', 1);
     await commit(db, ctx.p, [db.prepare(`UPDATE heroes SET awaken = awaken + 1, dupes = dupes - ? WHERE user_id = ? AND hero_key = ? AND dupes >= ? AND ${GUARD}`)
       .bind(copies, user.id, h.hero_key, copies, user.id, ctx.p.version)]);
     return json({ ok: true, awaken: a + 1, state: stateView(await loadPlayer(db, user.id), user, Date.now()) });
@@ -887,6 +917,7 @@ const ROUTES = {
     const results = rollMany(p, banner, count);
     p.patacas -= cost;
     p.total_pulls += count;
+    track(p, 'summon', count, now);
     const stmts = [];
     for (const r of results) {
       const owned = heroes.find(h => h.hero_key === r.hero_key);
