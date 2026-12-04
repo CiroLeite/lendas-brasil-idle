@@ -77,3 +77,14 @@ test('vencer na campanha conta para as missões', async () => {
   assert.equal(m.have, 1);
   assert.equal(r.body.state.routine.weekly.find(x => x.id === 'fight').have, 1);
 });
+
+test('tutorial só avança e valida o passo', async () => {
+  const env = { DB: createDb() };
+  const api = client(env);
+  await api('POST', '/api/register', { username: 'tuto', password: 'umaSenhaBoa9' });
+  assert.equal((await api('GET', '/api/state')).body.tutorial, 0);
+  assert.equal((await api('POST', '/api/tutorial', { step: 3 })).status, 200);
+  await api('POST', '/api/tutorial', { step: 1 });
+  assert.equal((await api('GET', '/api/state')).body.tutorial, 3, 'não volta');
+  for (const bad of [0, 99, '2', 1.5]) assert.equal((await api('POST', '/api/tutorial', { step: bad })).status, 400);
+});

@@ -384,3 +384,5 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .ranking li { padding: 3px 0; border-bottom: 1px dotted var(--ink-2); }
 .ranking li span { display: inline-block; min-width: 60%; }
 .ranking li.me { font-weight: 800; }
+.tip { background: #fff7df; border-color: var(--ochre); }
+.tip p { margin: 6px 0 10px; font-size: 14px; line-height: 1.45; }

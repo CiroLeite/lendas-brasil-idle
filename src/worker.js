@@ -300,7 +300,7 @@ function stateView(ctx, user, now) {
     energy: en.energy, energyMax: ENERGY_MAX, energyNextMs: en.energy >= ENERGY_MAX ? 0 : ENERGY_REGEN_MS - (now - en.energy_at),
     stageMax: p.stage_max, farmStage: p.farm_stage, maxStage: MAX_STAGE,
     dungeonMax: p.dungeon_max,
-    party: p.party, power: partyPower(ctx), team: teamView(p.party),
+    party: p.party, power: partyPower(ctx), team: teamView(p.party), tutorial: p.tutorial,
     heroes: heroes.map(h => publicHero(h, items, album.bonus)),
     items: items.map(publicItem),
     bagMax: INVENTORY_MAX,
@@ -845,6 +845,15 @@ const ROUTES = {
     await commit(db, ctx.p, stmts);
     const me = target.id === admin.id ? stateView(await loadPlayer(db, admin.id), admin, Date.now()) : null;
     return json({ ok: true, changed, target: target.username, state: me });
+  },
+
+  // Tutorial: o cliente avisa que o jogador leu a dica (só avança; não paga nada).
+  async 'POST /api/tutorial'(request, env) {
+    const user = await requireUser(request, env);
+    const { step } = await readBody(request);
+    if (!Number.isInteger(step) || step < 1 || step > 20) throw new HttpError(400, 'Passo inválido.');
+    await env.DB.prepare('UPDATE players SET tutorial = MAX(tutorial, ?) WHERE user_id = ?').bind(step, user.id).run();
+    return json({ ok: true, tutorial: step });
   },
 
   // ---------- Serra do Roncador (torre) ----------

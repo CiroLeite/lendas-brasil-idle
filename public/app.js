@@ -200,6 +200,8 @@ function render() {
   const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
   const main = h('main');
   ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader, guia: viewGuia, missoes: viewMissoes })[S.tab](main);
+  const tip = tutorialTip();
+  if (tip) main.prepend(tip);
   app.replaceChildren(
     h('header', { class: 'topbar' },
       h('div', { class: 'brand' }, 'Brasilenda', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
@@ -209,6 +211,37 @@ function render() {
     h('nav', { class: 'tabs' }, h('div', { class: 'inner' }, tabs.map(([k, label]) =>
       h('button', { class: S.tab === k ? 'on' : '', onclick: () => go(k) }, h('span', { html: ICONS[k] }), label)))),
   );
+}
+
+// ---------- Tutorial: uma dica por vez, liberada pelo progresso ----------
+const TUTORIAL = [
+  { when: st => true, tab: 'base', title: 'Bem-vindo a Brasilenda!',
+    text: 'Você comanda uma party de até 4 heróis do folclore e da cultura brasileira. Comece pela aba Lutar e vença o estágio 1.', go: 'campanha', btn: 'Ir lutar' },
+  { when: st => st.stageMax >= 1, tab: 'base', title: 'A party luta sozinha',
+    text: 'Depois de vencer um estágio, sua party fica farmando nele, mesmo com o jogo fechado (até 12 h). Volte à Base e toque em Coletar para pegar ouro, XP, minério e Fitas.', go: 'base' },
+  { when: st => st.stageMax >= 2, tab: 'invocar', title: 'Invoque heróis',
+    text: 'Você começou com 1.500 patacas. O banner de novato é mais barato e garante um herói 5★ em até 30 invocações. Patacas vêm das primeiras vitórias, missões e presentes.', go: 'invocar', btn: 'Ir invocar' },
+  { when: st => st.heroes.length >= 4, tab: 'herois', title: 'Monte a party e escolha o líder',
+    text: 'Em Heróis → Montar party, escolha até 4. O primeiro é o líder: a Liderança dele vale para o time. Heróis da mesma região ou do mesmo elemento juntos ganham sinergias. Veja os Times recomendados no Guia.', go: 'herois', btn: 'Ver heróis' },
+  { when: st => st.stageMax >= 5, tab: 'campanha', title: 'Masmorras e patuás',
+    text: 'Em Lutar → Masmorras caem os patuás: 6 por herói, em conjuntos que dão bônus. Cada luta gasta Fôlego, que volta sozinho. No detalhe de cada herói há a build recomendada.', go: 'campanha', btn: 'Ver masmorras', extra: { campView: 'masmorras' } },
+  { when: st => st.stageMax >= 8, tab: 'base', title: 'Missões do dia',
+    text: 'Todo dia há missões, metas da semana e um presente de login. É a maior fonte de patacas de graça. O botão Missões fica aqui na Base.', go: 'missoes', btn: 'Ver missões' },
+  { when: st => st.stageMax >= 10, tab: 'mochila', title: 'Ferreiro, álbum e evolução',
+    text: 'Na Mochila: o Ferreiro refina equipamentos até +20 e o Álbum guarda figurinhas (cada uma dá vida para todos). No detalhe do herói, a Evolução leva qualquer herói até 6★. Dúvidas? O Guia do jogo explica tudo.', go: 'mochila', btn: 'Ver mochila' },
+];
+function tutorialTip() {
+  const st = S.state;
+  const i = st.tutorial;
+  const t = TUTORIAL[i];
+  if (!t || !t.when(st) || (S.tab !== t.tab && S.tab !== 'base')) return null;
+  const done = () => act(async () => { await api('POST', '/api/tutorial', { step: i + 1 }); st.tutorial = i + 1; render(); });
+  return h('section', { class: 'card tip' },
+    h('div', { class: 'row spread' }, h('b', {}, `Dica ${i + 1}/${TUTORIAL.length} · ${t.title}`), h('button', { class: 'switch-link inline', onclick: () => act(async () => { await api('POST', '/api/tutorial', { step: TUTORIAL.length }); st.tutorial = TUTORIAL.length; render(); }) }, 'Pular dicas')),
+    h('p', {}, t.text),
+    h('div', { class: 'row' },
+      t.btn && S.tab !== t.go ? h('button', { class: 'btn small', onclick: () => { done(); go(t.go, t.extra || {}); } }, t.btn) : null,
+      h('button', { class: 'btn ghost small', onclick: done }, 'Entendi')));
 }
 
 function segmented(options, current, onpick) {
