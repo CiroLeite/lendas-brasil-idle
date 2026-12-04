@@ -1060,6 +1060,7 @@ function viewGuia(main) {
         h('section', { class: 'card' }, h('div', { class: 'row' }, token(d.cls, d.el, d.rarity, 84),
           h('div', { class: 'grow' }, h('h2', {}, d.name), h('div', { class: 'row' }, stars(d.rarity), elTag(d.el)),
             h('div', { class: 'muted' }, `${S.catalog.classes[d.cls].name} · ${S.catalog.regions.find(r => r.id === d.region)?.name || ''}`),
+            d.limited ? h('div', {}, h('span', { class: 'tag limited' }, `Edição limitada · ${(S.catalog.gacha.limited[k].rate * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}% por invocação`)) : null,
             h('div', { class: 'muted' }, owned ? `Você tem: nível ${owned.level}` : 'Você ainda não tem: aparece na Invocação.')))),
         ...heroKitSections(k));
       return;
@@ -1140,7 +1141,7 @@ function viewInvocar(main) {
       h('div', { class: 'results' }, S.summon.map((x, i) => {
         const d = S.catalog.heroes[x.hero_key];
         const el = h('div', { class: `r r${x.rarity}` }, token(d.cls, d.el, d.rarity, 54), h('div', {}, d.short), stars(x.rarity),
-          x.isNew ? h('div', { class: 'new' }, 'NOVO') : null);
+          x.isNew ? h('div', { class: 'new' }, 'NOVO') : null, x.limited ? h('div', { class: 'new limited' }, 'LIMITADA!') : null);
         el.style.animationDelay = `${i * 90}ms`;
         return el;
       })),
@@ -1167,7 +1168,10 @@ function viewInvocar(main) {
     h('section', { class: 'card' },
       h('h3', {}, 'Chances (públicas)'),
       h('table', { class: 'rates' }, [5, 4, 3].map(r => h('tr', {}, h('td', {}, stars(r)), h('td', { class: 'center' }, `${(g.rates[r] * 100).toFixed(0)}%`),
-        h('td', { class: 'muted' }, Object.values(S.catalog.heroes).filter(x => x.rarity === r).map(x => x.name).join(', '))))),
+        h('td', { class: 'muted' }, Object.values(S.catalog.heroes).filter(x => x.rarity === r && !x.limited).map(x => x.name).join(', ')))),
+        ...Object.entries(g.limited).filter(([, l]) => l.active).map(([k, l]) => h('tr', { class: 'limited-row' }, h('td', {}, stars(5)),
+          h('td', { class: 'center' }, `${(l.rate * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%`),
+          h('td', {}, h('b', {}, S.catalog.heroes[k].name), ' · edição limitada, sorteio à parte (não entra no garantido)')))),
       h('p', { class: 'muted' }, 'Patuás, equipamentos e figurinhas nunca saem na invocação: vêm só de jogar.')));
 }
 

@@ -214,6 +214,7 @@ export const KITS = {
 Object.assign(KITS, EXTRA_KITS);
 
 export const CLASS_INFO = {
+  bruxa: 'Bruxas lançam feitiços em todos os inimigos e deixam todos vulneráveis. Classe rara: só existe em heroínas de edição limitada.',
   vaqueiro: 'Os vaqueiros ficam na frente. Atraem os ataques para si e aguentam muito dano. Toda party precisa de um tanque nas regiões mais difíceis.',
   repentista: 'Os repentistas cantam para a party: aumentam o ataque de todos e enfraquecem a defesa dos inimigos. Precisam ser rápidos.',
   rezadeira: 'Rezadeiras e raizeiras curam. A cura cresce com o ataque delas, então ataque% e velocidade são os melhores atributos.',

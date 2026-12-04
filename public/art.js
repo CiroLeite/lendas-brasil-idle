@@ -21,6 +21,8 @@ const GLYPHS = {
   // microfone do MC
   mc: `<rect x="26" y="12" width="12" height="18" rx="6" fill="${INK}"/><path d="M22 26 Q22 38 32 38 Q42 38 42 26" stroke="${INK}" stroke-width="3" fill="none"/><path d="M32 38 V48 M25 49 H39" stroke="${INK}" stroke-width="3.5"/><path d="M28 17 H36 M28 21 H36 M28 25 H36" stroke="${PAPER}" stroke-width="1.3"/>`,
   // lata de spray do grafiteiro
+  // chapéu pontudo de bruxa com lua
+  bruxa: `<path d="M32 10 L44 38 H20Z" fill="${INK}"/><path d="M12 40 Q32 34 52 40 Q32 46 12 40Z" fill="${INK}"/><path d="M30 24 a4 4 0 1 0 5 5 a3 3 0 1 1 -5 -5Z" fill="${PAPER}"/>`,
   grafiteiro: `<rect x="24" y="22" width="14" height="26" rx="3" fill="${INK}"/><rect x="28" y="16" width="6" height="7" fill="${INK}"/><circle cx="44" cy="15" r="2" fill="${INK}"/><circle cx="48" cy="20" r="1.6" fill="${INK}"/><circle cx="45" cy="24" r="1.3" fill="${INK}"/><path d="M26 32 H36" stroke="${PAPER}" stroke-width="2"/>`,
   // chapéu de fitas do brincante
   brincante: `<path d="M18 30 Q32 14 46 30Z" fill="${INK}"/><rect x="16" y="29" width="32" height="4" rx="2" fill="${INK}"/>${[20, 26, 32, 38, 44].map((x, i) => `<path d="M${x} 33 q${i % 2 ? 3 : -3} 8 0 16" stroke="${INK}" stroke-width="2" fill="none"/>`).join('')}`,

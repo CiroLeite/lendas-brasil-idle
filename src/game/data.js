@@ -39,7 +39,13 @@ export const CLASSES = {
     skill: { id: 'marca', name: 'Marca no Muro', cd: 3, desc: 'Marca o alvo por 3 turnos: ele recebe 25% a mais de dano de todo mundo.' } },
   brincante:   { name: 'Brincante',   role: 'Suporte de grupo', hp: 1100, atk: 85, def: 65, spd: 110,
     skill: { id: 'cortejo', name: 'Cortejo', cd: 4, desc: 'A brincadeira passa pela party: aumenta ataque e velocidade de todos por 2 turnos.' } },
+  bruxa:       { name: 'Bruxa',       role: 'Feitiçaria', hp: 1150, atk: 125, def: 62, spd: 116,
+    skill: { id: 'feitico', name: 'Feitiço da Lua', cd: 3, desc: 'Acerta todos os inimigos e marca todos por 2 turnos: recebem 25% a mais de dano de todo mundo.' } },
 };
+
+// Heroínas de edição limitada: sorteio próprio, fora do sorteio normal de 5★.
+// active: se pode cair na Invocação agora (as épocas do ano serão definidas depois).
+export const LIMITED = { ravenna: { rate: 0.00001, active: true } };
 
 // Atributos e nível máximo dependem das estrelas atuais (a raridade natural é a estrela inicial).
 export const STAR_MULT = { 3: 1.0, 4: 1.15, 5: 1.32, 6: 1.5 };
@@ -148,6 +154,9 @@ export const HEROES = {
     bio: 'A cuia dela passa de mão em mão e cada gole esquenta a alma no frio da coxilha.' },
   chula: { name: 'Dançador de Chula', short: 'Chula', cls: 'brincante', el: 'sol', rarity: 3, region: 'pampa',
     bio: 'Sapateia sobre a lança no chão sem encostar nela; o desafio da chula é dele.' },
+  // Edição limitada (homenagem do criador do jogo)
+  ravenna: { name: 'Ravenna, a Bruxa da Ilha', short: 'Ravenna', cls: 'bruxa', el: 'lua', rarity: 5, region: 'pampa', limited: true, power: 1.25,
+    bio: 'A bruxa mais poderosa da Ilha da Magia. Voa em noite de lua cheia e nenhuma assombração do Brasil ousa cruzar o caminho dela.' },
   tropeira: { name: 'Tropeira Ana', short: 'Ana', cls: 'mateiro', el: 'lua', rarity: 3, region: 'pampa',
     bio: 'Guia tropa de mula pelos caminhos da serra e sabe onde cada perigo se esconde.' },
 };
@@ -157,7 +166,7 @@ export const STARTER_HEROES = ['ze_gibao', 'toinha', 'benedita'];
 export function heroStats(heroKey, level, stars = HEROES[heroKey].rarity, awaken = 0) {
   const h = HEROES[heroKey];
   const c = CLASSES[h.cls];
-  const r = STAR_MULT[stars] * (1 + AWAKEN_STAT * awaken) * (1 + NATURAL_BONUS * (h.rarity - 3));
+  const r = STAR_MULT[stars] * (1 + AWAKEN_STAT * awaken) * (1 + NATURAL_BONUS * (h.rarity - 3)) * (h.power || 1);
   const lv = 1 + 0.09 * (level - 1);
   return {
     hp:  Math.round(c.hp * r * lv),

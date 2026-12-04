@@ -115,6 +115,12 @@ export const COMPS = {
     why: 'Três sambistas giram a vez da party sem parar e curam um pouco a cada Roda de Samba; o MC aproveita e bate em todos várias vezes.',
     swap: 'MC ↔ Muralista da Laje.',
   },
+  noite_das_bruxas: {
+    name: 'Noite das Bruxas', goal: 'Edição limitada', when: 'Qualquer conteúdo, se você tiver a Ravenna',
+    heroes: ['ravenna', 'curandeira', 'porta_bandeira', 'lanceiro'],
+    why: 'A Ravenna lidera (+18% de ataque para todos) e enche a Ginga muito rápido; a Porta-Bandeira adianta a vez de todos para o Sabá sair mais vezes, o Lanceiro segura os golpes e a Curandeira cura em grupo.',
+    swap: 'Qualquer herói: a Ravenna carrega o time.',
+  },
   fronteira_lua: {
     name: 'Noite na Fronteira', goal: 'Vantagem de elemento', when: 'Contra inimigos de Sol (Ema, Quero-quero, Carcará)',
     heroes: ['ventania', 'payador', 'tropeira', 'fronteira'],

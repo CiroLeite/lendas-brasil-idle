@@ -386,3 +386,5 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .ranking li.me { font-weight: 800; }
 .tip { background: #fff7df; border-color: var(--ochre); }
 .tip p { margin: 6px 0 10px; font-size: 14px; line-height: 1.45; }
+.tag.limited, .new.limited { background: #3b1f4a; color: #f3d9ff; border-color: #3b1f4a; }
+.limited-row td { padding-top: 6px; border-top: 1px dashed var(--ink-2); }

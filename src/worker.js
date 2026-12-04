@@ -7,7 +7,7 @@ import {
 import {
   HEROES, CLASSES, ELEMENTS, MAPS, MAX_STAGE, RATES, PITY_5, NOVATO_LIMIT, NOVATO_COST, SUMMON_COST, SUMMON10_COST,
   STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, REGIONS, stageInfo, dungeonEnemies,
-  STAR_MAX_LEVEL, MAX_STARS, EVOLVE_COST, AWAKEN_MAX, awakenGold, RELEASE_FITAS, heroStarsOf,
+  STAR_MAX_LEVEL, MAX_STARS, LIMITED, EVOLVE_COST, AWAKEN_MAX, awakenGold, RELEASE_FITAS, heroStarsOf,
 } from './game/data.js';
 import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
@@ -475,12 +475,12 @@ const ROUTES = {
     return json({
       elements: ELEMENTS,
       classes: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, { name: c.name, role: c.role, skill: c.skill }])),
-      heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio, region: h.region }])),
+      heroes: Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, { name: h.name, short: h.short, cls: h.cls, el: h.el, rarity: h.rarity, bio: h.bio, region: h.region, limited: !!h.limited }])),
       maps: MAPS,
       regions: REGIONS,
       guide: GUIDE,
       power: POWER_TABLE,
-      gacha: { rates: RATES, pity: PITY_5, cost: SUMMON_COST, cost10: SUMMON10_COST, novatoCost: NOVATO_COST, novatoLimit: NOVATO_LIMIT },
+      gacha: { rates: RATES, limited: LIMITED, pity: PITY_5, cost: SUMMON_COST, cost10: SUMMON10_COST, novatoCost: NOVATO_COST, novatoLimit: NOVATO_LIMIT },
       stats: STATS,
       sets: SETS,
       equipSlots: Object.fromEntries(Object.entries(EQUIP_SLOTS).map(([k, v]) => [k, v.name])),

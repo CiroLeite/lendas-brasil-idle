@@ -272,7 +272,7 @@ test('todo herói tem kit completo, build válida e aparece em um time recomenda
   const { GUIDE } = await import('../src/game/guide.js');
   const count = { 3: 0, 4: 0, 5: 0 };
   for (const [k, h] of Object.entries(HEROES)) {
-    count[h.rarity]++;
+    if (!h.limited) count[h.rarity]++;
     const kit = KITS[k];
     assert.ok(kit, `kit de ${k}`);
     for (const part of ['basic', 's2', 'passive', 'ginga']) assert.ok(kit[part]?.name && kit[part]?.desc, `${k}.${part}`);
@@ -283,6 +283,8 @@ test('todo herói tem kit completo, build válida e aparece em um time recomenda
     assert.ok(GUIDE.heroes[k].comps.length >= 1, `${k} sem time recomendado`);
   }
   assert.equal(count[5], 10);
+  assert.equal(HEROES.ravenna.rarity, 5);
+  assert.ok(HEROES.ravenna.limited);
   for (const [id, c] of Object.entries(COMPS)) {
     assert.equal(new Set(c.heroes).size, 4, id);
     for (const h of c.heroes) assert.ok(HEROES[h], `${id}: ${h}`);
@@ -305,4 +307,20 @@ test('líder e sinergias: primeiro herói lidera e combinações dão bônus', a
   assert.ok(t2.bonus[1].crit > 0 && t2.bonus[2].crit === 0);
   const s = applyTeam({ hp: 1000, atk: 100, def: 100, spd: 100, crit: 10, cdmg: 50 }, t.bonus[0]);
   assert.equal(s.def, 122);
+});
+
+test('Ravenna: 0,001% em sorteio próprio, fora do sorteio normal de 5★', async () => {
+  const { LIMITED } = await import('../src/game/data.js');
+  assert.equal(LIMITED.ravenna.rate, 0.00001);
+  // r dentro da fatia limitada → Ravenna (zera o pity)
+  let st = { pity5: 40, novato_pulls: 0, novato_got5: 0 };
+  let seq = [0.000005];
+  let res = rollMany(st, 'padrao', 1, () => seq.shift() ?? 0.5);
+  assert.equal(res[0].hero_key, 'ravenna'); assert.equal(st.pity5, 0);
+  // 5★ normal (incluindo o pity) nunca sorteia a Ravenna
+  st = { pity5: 0, novato_pulls: 0, novato_got5: 0 };
+  for (let i = 0; i < 2000; i++) {
+    const r = rollMany(st, 'padrao', 1, () => (i % 2 ? 0.01 : 0.999))[0];
+    assert.notEqual(r.hero_key, 'ravenna');
+  }
 });

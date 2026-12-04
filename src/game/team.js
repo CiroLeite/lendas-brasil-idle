@@ -15,6 +15,7 @@ const LEADER_BY_CLASS = {
   mc: { stat: 'cdmg', name: 'Punchline' },
   grafiteiro: { stat: 'crit', name: 'Olho de Muro' },
   brincante: { stat: 'hp_pct', name: 'Cortejo' },
+  bruxa: { stat: 'atk_pct', name: 'Sabá' },
 };
 const LEADER_VALUE = {
   hp_pct: { 3: 10, 4: 22, 5: 18 }, atk_pct: { 3: 10, 4: 22, 5: 18 }, def_pct: { 3: 12, 4: 25, 5: 20 },

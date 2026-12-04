@@ -1,6 +1,6 @@
 // Gacha justo: chances públicas, pity de 5★ que não zera entre banners,
 // banner de novato com 5★ garantido nas primeiras 30, e 10x garante pelo menos um 4★.
-import { HEROES, RATES, PITY_5, NOVATO_LIMIT } from './data.js';
+import { HEROES, RATES, PITY_5, NOVATO_LIMIT, LIMITED } from './data.js';
 
 export function secureRandom() {
   const a = new Uint32Array(1);
@@ -9,7 +9,7 @@ export function secureRandom() {
 }
 
 function pickHeroOfRarity(rarity, rand) {
-  const pool = Object.keys(HEROES).filter(k => HEROES[k].rarity === rarity);
+  const pool = Object.keys(HEROES).filter(k => HEROES[k].rarity === rarity && !HEROES[k].limited);
   return pool[Math.floor(rand() * pool.length)];
 }
 
@@ -23,6 +23,20 @@ export function rollMany(state, banner, count, rand = secureRandom) {
     state.pity5++;
     let rarity;
     const r = rand();
+    // edição limitada: uma fatia minúscula do começo do sorteio (não muda a chance total de 5★)
+    let limitedEdge = 0, limitedHit = null;
+    for (const [k, l] of Object.entries(LIMITED)) {
+      if (!l.active) continue;
+      if (!limitedHit && r >= limitedEdge && r < limitedEdge + l.rate) limitedHit = k;
+      limitedEdge += l.rate;
+    }
+    if (limitedHit) {
+      const pityAt = state.pity5;
+      state.pity5 = 0;
+      if (banner === 'novato') { state.novato_pulls++; state.novato_got5 = 1; }
+      results.push({ hero_key: limitedHit, rarity: 5, pity_at: pityAt, limited: true });
+      continue;
+    }
     if (state.pity5 >= PITY_5) rarity = 5;
     else if (r < RATES[5]) rarity = 5;
     else if (r < RATES[5] + RATES[4]) rarity = 4;

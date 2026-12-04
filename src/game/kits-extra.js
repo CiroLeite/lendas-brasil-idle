@@ -98,6 +98,21 @@ export const EXTRA_KITS = {
       tip: 'Vida e defesa primeiro. O Não Recua dá uma segunda chance a ele em toda luta.' },
   },
 
+  // ================= Edição limitada =================
+  ravenna: {
+    lore: 'Na Ilha de Santa Catarina, a Ilha da Magia, os pescadores antigos contavam histórias de bruxas que trançavam a crina dos cavalos à noite, embaraçavam as redes e voavam até a lua cheia em cascas de ovo. Ravenna é a mais poderosa de todas. Ela não serve a ninguém: escolhe com quem luta. Quando ela entra numa batalha, até o Corpo-Seco recua, e as outras assombrações do Brasil sabem que a noite agora tem dona.',
+    basic: { name: 'Toque do Corvo', desc: 'Um corvo de sombra ataca o inimigo mais fraco: 110% do ataque.' },
+    s2: { name: 'Caldeirão Fervente', cd: 3, desc: 'Derrama o caldeirão sobre todos os inimigos: 120% do ataque, queimadura por 3 turnos (120% do ataque por turno) e lentidão por 2 turnos.',
+      fx: [{ do: 'dmg', to: 'all', mult: 1.2 }, { do: 'debuff', to: 'all', type: 'dot', turns: 3, mult: 1.2 }, { do: 'debuff', to: 'all', type: 'slow', turns: 2 }] },
+    passive: { name: 'Noite de Lua Cheia', kind: 'ginga_fast', pct: 60, desc: 'A barra de Ginga da Ravenna enche 60% mais rápido.' },
+    ginga: { name: 'Sabá da Ilha da Magia', desc: 'Todas as bruxas da Ilha voam com ela: 260% do ataque em todos os inimigos, quebra a defesa e marca todos por 3 turnos, atrasa a vez de todos em 30%, cura a party em 100% do ataque e dá +30% de ataque a todos por 3 turnos.',
+      fx: [{ do: 'dmg', to: 'all', mult: 2.6 }, { do: 'debuff', to: 'all', type: 'def_break', turns: 3 }, { do: 'debuff', to: 'all', type: 'marked', turns: 3 },
+        { do: 'gauge', to: 'enemies', amount: -300 }, { do: 'heal', to: 'all', mult: 1.0 }, { do: 'buff', to: 'allies', type: 'atk_up', turns: 3 }] },
+    build: { role: 'A heroína mais forte do jogo: dano em área, controle e apoio ao mesmo tempo.', sets: ['luacheia', 'pequi', 'gaviao'],
+      mains: { 2: 'atk_pct', 4: 'cdmg', 6: 'atk_pct' }, subs: ['crit', 'cdmg', 'atk_pct', 'spd'], stickers: ['loira', 'lobisomem', 'teiniagua'],
+      tip: 'Cabe em qualquer time. Como líder, o Sabá dá +18% de ataque para a party toda.' },
+  },
+
   // ================= 4★ =================
   caboclo: {
     lore: 'Na Zona da Mata e no agreste, o maracatu rural sai às ruas no Carnaval. O Caboclo de Lança é o guerreiro dele: gola de lantejoula pesada, cabeleira de papel brilhante, cravo branco na boca e uma lança enfeitada de fitas. Os chocalhos nas costas anunciam a chegada de longe.',

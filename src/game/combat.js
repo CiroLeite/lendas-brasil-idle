@@ -290,6 +290,9 @@ export function simulate(allies, enemies, seed) {
           }
           hit(u, pickTarget(u), 0.6, ev);
           break;
+        case 'feitico':
+          for (const f of foes) { hit(u, f, 0.9, ev); if (f.hp > 0) { addBuff(f, 'marked', 2); ev.buffs.push({ t: f.id, b: 'marked' }); } }
+          break;
         case 'arapuca':
           for (const f of foes) { hit(u, f, 0.5, ev); if (f.hp > 0) { addBuff(f, 'dot', 3, effAtk(u) * 0.9); ev.buffs.push({ t: f.id, b: 'dot' }); } }
           break;
