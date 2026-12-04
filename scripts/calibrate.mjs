@@ -1,6 +1,7 @@
 // Calibra LATE_GROWTH: times de fim de jogo no máximo devem vencer, em média, ~60% o chefe final (estágio 70).
 // Uso: node scripts/calibrate.mjs  → mostra o valor e a curva de times de referência.
 import { simulate, buildParty, buildEnemies } from '../src/game/combat.js';
+import { teamStats } from '../src/game/team.js';
 import { stageInfo, heroStats, _setLateGrowthForCalibration, RARITY_MAX_LEVEL, HEROES } from '../src/game/data.js';
 import { fullStats, STICKERS } from '../src/game/gear.js';
 
@@ -28,7 +29,7 @@ function team(keys, prof) {
 }
 function winRate(party, n) {
   let w = 0;
-  for (let s = 1; s <= SIMS; s++) if (simulate(buildParty(party), buildEnemies(stageInfo(n).enemies), s * 7919).win) w++;
+  for (let s = 1; s <= SIMS; s++) if (simulate(buildParty(teamStats(party)), buildEnemies(stageInfo(n).enemies), s * 7919).win) w++;
   return w / SIMS;
 }
 const KEYS = ['peao', 'mc', 'nina', 'raizeira'];

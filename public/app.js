@@ -302,9 +302,10 @@ function viewBase(main) {
       h('div', { class: 'party' }, [0, 1, 2, 3].map(i => {
         const hero = partyHeroes[i];
         if (!hero) return h('div', { class: 'slot' }, h('div', { class: 'slot empty' }, '+'));
-        return h('button', { class: 'slot plain', onclick: () => go('herois', { heroDetail: hero.key }) }, token(hero.cls, hero.el, hero.rarity, 64),
+        return h('button', { class: `slot plain ${i === 0 ? 'lead' : ''}`, onclick: () => go('herois', { heroDetail: hero.key }) }, i === 0 ? h('span', { class: 'crown' }, 'Líder') : null, token(hero.cls, hero.el, hero.rarity, 64),
           h('div', { class: 'lv' }, `Nv ${hero.level}`), h('div', {}, hero.short), h('div', { class: 'pw' }, `⚔ ${fmt(hero.power)}`));
       })),
+      st.team.leader ? teamInfo(st.team.leader, st.team.synergies) : null,
       h('button', { class: 'btn ghost small', onclick: () => go('herois', { partyEdit: [...st.party] }) }, 'Trocar party')),
     h('section', { class: 'card' },
       h('div', { class: 'banner-ribbon' }, st.stageMax ? `Farmando no estágio ${Math.min(st.farmStage, st.stageMax)}` : 'Party parada'),
@@ -543,7 +544,14 @@ function viewHerois(main) {
   if (editing) {
     main.append(h('section', { class: 'card' },
       h('h2', {}, 'Montar party'),
-      h('p', { class: 'muted' }, `Toque nos heróis para escolher até 4 (${editing.length}/4). O Vaqueiro sempre puxa os ataques.`),
+      h('p', { class: 'muted' }, `Toque nos heróis para escolher até 4 (${editing.length}/4). O primeiro é o líder.`),
+      editing.length ? h('div', { class: 'edit-order' }, editing.map((k, i) => {
+        const d = S.catalog.heroes[k];
+        return h('div', { class: `edit-slot ${i === 0 ? 'lead' : ''}` }, token(d.cls, d.el, d.rarity, 44), h('small', {}, d.short),
+          i === 0 ? h('span', { class: 'tag' }, 'Líder')
+            : h('button', { class: 'btn ghost tiny', onclick: () => { editing.splice(i, 1); editing.unshift(k); render(); } }, 'Fazer líder'));
+      })) : null,
+      editing.length ? teamPreview(editing) : null,
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost grow', onclick: () => { S.partyEdit = null; render(); } }, 'Cancelar'),
         h('button', { class: 'btn red grow', disabled: !editing.length, onclick: () => act(async () => {
@@ -626,7 +634,7 @@ function heroKitSections(key) {
     h('section', { class: 'card' }, h('h3', {}, 'História'), h('p', {}, g.lore),
       h('p', { class: 'muted' }, `Classe ${S.catalog.classes[d.cls].name}: ${G().classes[d.cls]}`)),
     h('section', { class: 'card' }, h('h3', {}, 'Habilidades'),
-      h('div', { class: 'skills' }, g.skills.map(sk => h('div', { class: 'skill' },
+      h('div', { class: 'skills' }, [{ slot: 'Liderança', name: g.leader.name, desc: `${g.leader.desc} Vale quando ele é o primeiro da party.` }, ...g.skills].map(sk => h('div', { class: 'skill' },
         h('div', { class: 'skill-head' }, h('b', {}, sk.name), h('span', { class: 'tag' }, sk.slot + (sk.cd ? ` · recarga ${sk.cd} turnos` : ''))),
         h('p', {}, sk.desc))))),
     h('section', { class: 'card build' }, h('h3', {}, 'Build recomendada'),
@@ -671,6 +679,28 @@ function evolutionCard(hero) {
         const r = await api('POST', '/api/hero/release', { hero: hero.key, count: 1 }); setState(r.state); toast(`+${r.fitas} Fitas`); render(); }) }, 'Liberar 1')) : null);
   return h('section', { class: 'card evolution' }, h('h3', {}, 'Evolução'),
     h('p', { class: 'muted' }, `Você tem ${fmt(st.fitas)} Fitas. Fitas vêm do idle, das masmorras e de cópias liberadas.`), evoBox, awBox);
+}
+
+// Prévia das regras de líder e sinergia (só para mostrar; quem aplica é o servidor).
+function teamPreview(keys) {
+  const H = S.catalog.heroes, G2 = G();
+  const ds = keys.map(k => H[k]);
+  const count = f => ds.reduce((m, d) => { m[f(d)] = (m[f(d)] || 0) + 1; return m; }, {});
+  const top = m => Math.max(0, ...Object.values(m));
+  const on = new Set();
+  const reg = top(count(d => d.region));
+  if (reg === 4) on.add('regiao4'); else if (reg === 3) on.add('regiao3');
+  if (top(count(d => d.el)) >= 3) on.add('elemento');
+  const cls = ds.map(d => d.cls);
+  if (cls.includes('vaqueiro') && cls.includes('rezadeira')) on.add('frente');
+  if (cls.filter(c => ['repentista', 'sambista', 'mc', 'brincante'].includes(c)).length >= 2) on.add('batucada');
+  return teamInfo({ name: G2.heroes[keys[0]].leader.name, desc: G2.heroes[keys[0]].leader.desc, key: keys[0] }, G2.synergies.filter(x => on.has(x.id)));
+}
+function teamInfo(leader, syn) {
+  return h('div', { class: 'team-info' },
+    leader ? h('p', {}, h('b', {}, `Líder ${S.catalog.heroes[leader.key].short} · ${leader.name}: `), leader.desc.replace('Como líder: ', '')) : null,
+    syn.length ? h('p', {}, h('b', {}, 'Sinergias: '), syn.map(x => `${x.name} (${x.desc})`).join(' · '))
+      : h('p', { class: 'muted' }, 'Nenhuma sinergia ativa. Veja as combinações no Guia → Times.'));
 }
 
 function viewHeroDetail(main) {
@@ -956,7 +986,10 @@ function viewGuia(main) {
     return;
   }
   if (view === 'times') {
-    main.append(h('p', { class: 'muted' }, 'Combinações de party pensadas para cada objetivo. Heróis apagados são os que você ainda não tem; toque num herói para ver o guia dele.'));
+    main.append(h('p', { class: 'muted' }, 'Combinações de party pensadas para cada objetivo. Heróis apagados são os que você ainda não tem; toque num herói para ver o guia dele.'),
+      h('section', { class: 'card' }, h('h3', {}, 'Líder e sinergias'),
+        h('p', {}, 'O primeiro herói da party é o líder: a Liderança dele vale para o time (os de 4★ só ajudam heróis da mesma região, mas ajudam mais). Além disso, algumas combinações dão bônus:'),
+        ...G().synergies.map(x => h('p', {}, h('b', {}, x.name, ': '), x.desc))));
     const byGoal = {};
     for (const [id, c] of Object.entries(G().comps)) (byGoal[c.goal] ||= []).push(id);
     for (const [goal, ids] of Object.entries(byGoal))

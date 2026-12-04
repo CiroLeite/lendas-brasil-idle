@@ -5,6 +5,7 @@ import { HEROES, CLASSES, MOBS, BOSSES, REGIONS, MAPS, MAX_STAGE, stageInfo } fr
 import { SETS, STICKERS, DUNGEONS } from './gear.js';
 import { KITS, CLASS_INFO } from './kits.js';
 import { COMPS } from './comps.js';
+import { leaderOf, SYNERGIES } from './team.js';
 import { MOB_LORE, BOSS_LORE, REGION_LORE, MAP_LORE, DUNGEON_LORE, SET_TIPS, EQUIP_INFO, EQUIP_SOURCE, RESOURCES } from './lore.js';
 
 function ranges(nums) {
@@ -57,6 +58,7 @@ function buildGuide() {
         ],
         build: kit.build,
         comps: Object.keys(COMPS).filter(c => COMPS[c].heroes.includes(k)),
+        leader: (({ name, desc }) => ({ name, desc }))(leaderOf(k)),
       }];
     })),
     classes: Object.fromEntries(Object.keys(CLASSES).map(k => [k, CLASS_INFO[k]])),
@@ -74,6 +76,7 @@ function buildGuide() {
     equip: { info: EQUIP_INFO, source: EQUIP_SOURCE },
     resources: RESOURCES,
     comps: COMPS,
+    synergies: SYNERGIES,
   };
 }
 

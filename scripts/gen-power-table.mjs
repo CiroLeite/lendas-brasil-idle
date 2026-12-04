@@ -6,6 +6,7 @@ import { simulate, buildParty, buildEnemies } from '../src/game/combat.js';
 import { stageInfo, MAX_STAGE, dungeonEnemies, heroStats } from '../src/game/data.js';
 import { DUNGEONS, DUNGEON_FLOORS } from '../src/game/gear.js';
 import { powerOf } from '../src/game/player.js';
+import { teamStats } from '../src/game/team.js';
 
 const REF = ['ze_gibao', 'toinha', 'benedita', 'tonho'];
 const SIMS = 20;
@@ -19,7 +20,7 @@ function partyAt(m) {
 }
 function winRate(m, enemies) {
   let wins = 0;
-  for (let s = 1; s <= SIMS; s++) if (simulate(buildParty(partyAt(m)), buildEnemies(enemies), s * 7919).win) wins++;
+  for (let s = 1; s <= SIMS; s++) if (simulate(buildParty(teamStats(partyAt(m))), buildEnemies(enemies), s * 7919).win) wins++;
   return wins / SIMS;
 }
 function recommended(enemies) {
@@ -28,7 +29,7 @@ function recommended(enemies) {
     const mid = Math.sqrt(lo * hi);
     if (winRate(mid, enemies) >= 0.6) hi = mid; else lo = mid;
   }
-  const power = partyAt(hi).reduce((sum, h) => sum + powerOf(h.stats), 0);
+  const power = teamStats(partyAt(hi)).reduce((sum, h) => sum + powerOf(h.stats), 0);
   return Math.round(power / 10) * 10;
 }
 

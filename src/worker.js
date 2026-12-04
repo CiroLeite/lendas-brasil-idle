@@ -14,7 +14,8 @@ import { rollMany, secureRandom } from './game/gacha.js';
 import { pendingIdle, applyXp, publicHero, heroFull, powerOf, maxLevelOf } from './game/player.js';
 import { POWER_TABLE } from './game/power-table.js';
 import { GUIDE } from './game/guide.js';
-import { track, routineView, claimRoutine, freshRoutine } from './game/routine.js';
+import { track, routineView, claimRoutine } from './game/routine.js';
+import { teamStats, teamBonuses, SYNERGIES } from './game/team.js';
 import ADMIN_PANEL from './admin/panel.txt';
 import {
   STATS, SETS, STICKERS, DUNGEONS, DUNGEON_FLOORS, DUNGEON_COST, ENERGY_MAX, ENERGY_REGEN_MS, INVENTORY_MAX,
@@ -286,7 +287,6 @@ function stateView(ctx, user, now) {
   const { p, heroes, items, stickers } = ctx;
   const idle = pendingIdle(p, now);
   const album = albumBonus(stickers);
-  const partyHeroes = p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean);
   const en = currentEnergy(p, now);
   return {
     user: { name: user.username, admin: !!user.is_admin, free: !!user.free },
@@ -295,7 +295,7 @@ function stateView(ctx, user, now) {
     energy: en.energy, energyMax: ENERGY_MAX, energyNextMs: en.energy >= ENERGY_MAX ? 0 : ENERGY_REGEN_MS - (now - en.energy_at),
     stageMax: p.stage_max, farmStage: p.farm_stage, maxStage: MAX_STAGE,
     dungeonMax: p.dungeon_max,
-    party: p.party, power: partyHeroes.reduce((s, h) => s + powerOf(heroFull(h, items, album.bonus)), 0),
+    party: p.party, power: partyPower(ctx), team: teamView(p.party),
     heroes: heroes.map(h => publicHero(h, items, album.bonus)),
     items: items.map(publicItem),
     bagMax: INVENTORY_MAX,
@@ -312,6 +312,16 @@ function stateView(ctx, user, now) {
   };
 }
 
+function partyPower(ctx) {
+  return partyForBattle(ctx).reduce((s, h) => s + powerOf(h.stats), 0);
+}
+
+function teamView(keys) {
+  const t = teamBonuses(keys);
+  return { leader: t.leader && { key: t.leader.key, name: t.leader.name, desc: t.leader.desc },
+    synergies: SYNERGIES.filter(x => t.synergies.includes(x.id)) };
+}
+
 function goldPerMin(p) {
   return stageInfo(Math.max(1, Math.min(p.farm_stage || 1, p.stage_max || 1))).rate.gold;
 }
@@ -319,8 +329,8 @@ function goldPerMin(p) {
 function partyForBattle(ctx) {
   const { p, heroes, items, stickers } = ctx;
   const album = albumBonus(stickers).bonus;
-  return p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean)
-    .map(h => ({ hero_key: h.hero_key, level: h.level, awaken: h.awaken || 0, stats: heroFull(h, items, album) }));
+  return teamStats(p.party.map(k => heroes.find(h => h.hero_key === k)).filter(Boolean)
+    .map(h => ({ hero_key: h.hero_key, level: h.level, awaken: h.awaken || 0, stats: heroFull(h, items, album) })));
 }
 
 function ownedHero(ctx, key) {

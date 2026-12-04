@@ -289,3 +289,20 @@ test('todo herói tem kit completo, build válida e aparece em um time recomenda
   }
   assert.ok(!JSON.stringify(GUIDE).includes('"fx"'), 'efeitos internos não vão para o cliente');
 });
+
+test('líder e sinergias: primeiro herói lidera e combinações dão bônus', async () => {
+  const { teamBonuses, applyTeam, leaderOf } = await import('../src/game/team.js');
+  // Zé (Vaqueiro 3★) lidera: +12% defesa para todos; Vaqueiro + Rezadeira: +10% defesa; 3 do Sertão: +8% vida
+  const t = teamBonuses(['ze_gibao', 'toinha', 'benedita', 'mc']);
+  assert.equal(t.leader.key, 'ze_gibao');
+  assert.deepEqual(t.synergies.sort(), ['batucada', 'frente', 'regiao3']); // Toinha + MC são músicos
+  assert.equal(t.bonus[0].def_pct, 22);
+  assert.equal(t.bonus[3].hp_pct, 0, 'MC é da Metrópole');
+  assert.equal(t.bonus[1].hp_pct, 8);
+  // 4★ lidera só a própria região
+  assert.ok(leaderOf('nina').scope === 'metropole');
+  const t2 = teamBonuses(['nina', 'mc', 'toinha']);
+  assert.ok(t2.bonus[1].crit > 0 && t2.bonus[2].crit === 0);
+  const s = applyTeam({ hp: 1000, atk: 100, def: 100, spd: 100, crit: 10, cdmg: 50 }, t.bonus[0]);
+  assert.equal(s.def, 122);
+});
