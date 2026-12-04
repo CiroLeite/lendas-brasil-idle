@@ -17,7 +17,7 @@ export function viewAdmin(main) {
     e.preventDefault();
     const f = new FormData(e.target);
     const body = { username: adminData.target };
-    for (const k of ['gold', 'patacas', 'minerio', 'protecao']) { const v = parseInt(f.get(k) || '0', 10); if (v) body[k] = v; }
+    for (const k of ['gold', 'patacas', 'minerio', 'protecao', 'fitas']) { const v = parseInt(f.get(k) || '0', 10); if (v) body[k] = v; }
     act(async () => {
       const r = await api('POST', '/api/admin/grant', body);
       if (r.state) setState(r.state);
@@ -25,7 +25,7 @@ export function viewAdmin(main) {
     });
   } },
     h('h3', {}, 'Adicionar recursos'),
-    h('div', { class: 'grid2' }, num('gold', 'Ouro'), num('patacas', 'Patacas'), num('minerio', 'Minério'), num('protecao', 'Pedra de Proteção')),
+    h('div', { class: 'grid2' }, num('gold', 'Ouro'), num('patacas', 'Patacas'), num('minerio', 'Minério'), num('protecao', 'Pedra de Proteção'), num('fitas', 'Fitas')),
     h('button', { class: 'btn red block', type: 'submit' }, 'Adicionar'));
   const heroSel = h('select', { name: 'hero' }, h('option', { value: 'all' }, 'Todos os heróis'),
     Object.entries(S.catalog.heroes).map(([k, d]) => h('option', { value: k }, d.name)));
@@ -39,10 +39,10 @@ export function viewAdmin(main) {
     });
   } },
     h('h3', {}, 'Nível dos heróis (sem custo)'),
-    h('p', { class: 'muted' }, 'Respeita o máximo de cada raridade (3★ 30, 4★ 35, 5★ 40). Também dá para baixar.'),
+    h('p', { class: 'muted' }, 'Respeita o máximo das estrelas atuais do herói (3★ 30, 4★ 35, 5★ 40, 6★ 45). Também dá para baixar.'),
     h('div', { class: 'grid2' },
       h('label', { class: 'field' }, h('span', {}, 'Herói'), heroSel),
-      h('label', { class: 'field' }, h('span', {}, 'Nível'), h('input', { name: 'level', type: 'number', min: 1, max: 40, value: 30, required: true }))),
+      h('label', { class: 'field' }, h('span', {}, 'Nível'), h('input', { name: 'level', type: 'number', min: 1, max: 45, value: 30, required: true }))),
     h('button', { class: 'btn red block', type: 'submit' }, 'Aplicar'));
   main.append(
     h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'),

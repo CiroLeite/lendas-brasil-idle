@@ -41,8 +41,20 @@ export const CLASSES = {
     skill: { id: 'cortejo', name: 'Cortejo', cd: 4, desc: 'A brincadeira passa pela party: aumenta ataque e velocidade de todos por 2 turnos.' } },
 };
 
-const RARITY_MULT = { 3: 1.0, 4: 1.15, 5: 1.32 };
+// Atributos e nível máximo dependem das estrelas atuais (a raridade natural é a estrela inicial).
+export const STAR_MULT = { 3: 1.0, 4: 1.15, 5: 1.32, 6: 1.5 };
+export const STAR_MAX_LEVEL = { 3: 30, 4: 35, 5: 40, 6: 45 };
+export const MAX_STARS = 6;
 export const RARITY_MAX_LEVEL = { 3: 30, 4: 35, 5: 40 };
+// Evoluir de N para N+1 estrelas: herói no nível máximo + Fitas + ouro.
+export const EVOLVE_COST = { 3: { fitas: 30, gold: 50000 }, 4: { fitas: 90, gold: 250000 }, 5: { fitas: 300, gold: 1500000 } };
+// Despertar: gasta 1 cópia do mesmo herói + ouro. 5 níveis.
+export const AWAKEN_MAX = 5;
+export const AWAKEN_STAT = 0.05; // +5% de vida, ataque e defesa por nível
+export const awakenGold = a => 20000 * (a + 1);
+// Liberar uma cópia repetida rende Fitas, conforme a raridade natural.
+export const RELEASE_FITAS = { 3: 5, 4: 15, 5: 50 };
+export const heroStarsOf = h => Math.max(h.stars || 0, HEROES[h.hero_key].rarity);
 
 export const HEROES = {
   ze_gibao:  { name: 'Zé do Gibão', short: 'Zé',            cls: 'vaqueiro',    el: 'mata', rarity: 3, region: 'sertao',
@@ -140,16 +152,16 @@ export const HEROES = {
 
 export const STARTER_HEROES = ['ze_gibao', 'toinha', 'benedita'];
 
-export function heroStats(heroKey, level) {
+export function heroStats(heroKey, level, stars = HEROES[heroKey].rarity, awaken = 0) {
   const h = HEROES[heroKey];
   const c = CLASSES[h.cls];
-  const r = RARITY_MULT[h.rarity];
+  const r = STAR_MULT[stars] * (1 + AWAKEN_STAT * awaken);
   const lv = 1 + 0.09 * (level - 1);
   return {
     hp:  Math.round(c.hp * r * lv),
     atk: Math.round(c.atk * r * lv),
     def: Math.round(c.def * r * lv),
-    spd: c.spd + Math.floor((h.rarity - 3) * 3),
+    spd: c.spd + Math.floor((stars - 3) * 3),
   };
 }
 
@@ -271,6 +283,7 @@ export function stageInfo(n) {
       gold: Math.round(12 * Math.pow(1.11, Math.min(n, 30) - 1) * Math.pow(1.05, late)),
       xp: Math.round(10 * Math.pow(1.12, Math.min(n, 30) - 1) * Math.pow(1.05, late)),
       minerio: +(0.15 + 0.02 * n).toFixed(2),
+      fitas: +((1 + Math.floor(n / 10)) / 60).toFixed(4), // por minuto: 1 + estágio/10 por hora
     },
     firstClear: { patacas: BOSSES[n] ? 300 : 30, gold: Math.round(150 * scale) },
   };

@@ -39,6 +39,10 @@ function h(tag, attrs = {}, ...kids) {
 }
 const fmt = n => Math.floor(n).toLocaleString('pt-BR');
 const stars = r => h('span', { class: 'stars' }, '★'.repeat(r));
+// Estrelas de um herói do jogador: as ganhas por evolução aparecem em outra cor; despertar como selo.
+const heroStars = hero => h('span', { class: 'stars' }, '★'.repeat(hero.rarity),
+  hero.stars > hero.rarity ? h('span', { class: 'evo' }, '★'.repeat(hero.stars - hero.rarity)) : null,
+  hero.awaken ? h('span', { class: 'awk', title: `Desperto ${hero.awaken}/5` }, `D${hero.awaken}`) : null);
 const elTag = el => h('span', { class: `el-tag el-${el}` }, S.catalog.elements[el].name);
 const bar = (pct, cls = '') => h('div', { class: `bar ${cls}` }, h('span', { width: `${Math.max(0, Math.min(100, pct))}%` }));
 const token = (cls, el, rarity, size) => h('span', { class: 'token', html: heroSvg(cls, el, rarity, size) });
@@ -135,6 +139,8 @@ function describeDrops(drops) {
   if (min) parts.push(`${min} minério`);
   const prot = drops.filter(d => d.type === 'protecao').reduce((a, d) => a + d.v, 0);
   if (prot) parts.push(`${prot} Pedra de Proteção`);
+  const fit = drops.filter(d => d.type === 'fitas').reduce((a, d) => a + d.v, 0);
+  if (fit) parts.push(`${fit} Fitas`);
   return parts;
 }
 
@@ -227,7 +233,7 @@ function viewBase(main) {
   const claimBtn = h('button', { class: 'btn red block', onclick: () => act(async () => {
     const r = await api('POST', '/api/claim');
     setState(r.state);
-    let msg = `+${fmt(r.claimed.gold)} ouro, +${fmt(r.claimed.xp)} XP, +${fmt(r.claimed.minerio)} minério`;
+    let msg = `+${fmt(r.claimed.gold)} ouro, +${fmt(r.claimed.xp)} XP, +${fmt(r.claimed.minerio)} minério, +${fmt(r.claimed.fitas)} Fitas`;
     const nst = r.claimed.stickers.reduce((a, s) => a + s.n, 0);
     if (nst) msg += `, ${nst} figurinha${nst > 1 ? 's' : ''}`;
     if (r.levelUps.length) msg += ` · ${r.levelUps.length} herói(s) subiram de nível!`;
@@ -523,7 +529,7 @@ function viewHerois(main) {
       token(hero.cls, hero.el, hero.rarity, 72),
       h('div', { class: 'info' },
         h('div', { class: 'row spread' }, h('div', { class: 'name' }, hero.name), h('span', { class: 'pw big' }, `⚔ ${fmt(hero.power)}`)),
-        h('div', { class: 'row' }, stars(hero.rarity), elTag(hero.el), h('span', { class: 'muted' }, `${hero.clsName} · ${hero.role}`)),
+        h('div', { class: 'row' }, heroStars(hero), elTag(hero.el), h('span', { class: 'muted' }, `${hero.clsName} · ${hero.role}`)),
         h('div', { class: 'row muted' }, h('span', {}, `Nv ${hero.level}/${hero.maxLevel}`), h('div', { class: 'grow' }, bar(hero.level >= hero.maxLevel ? 100 : (hero.xp / hero.xpNext) * 100, 'xp'))),
         statGrid(hero.stats),
         h('div', { class: 'muted' }, `${gear.filter(g => g.kind === 'patua').length}/6 patuás · ${gear.filter(g => g.kind === 'equip').length}/3 equipamentos`))));
@@ -595,6 +601,36 @@ function heroKitSections(key) {
   ];
 }
 
+// Evolução (estrelas), despertar (cópias) e liberação de cópias em Fitas. Regras e custos vêm do servidor.
+function evolutionCard(hero) {
+  const st = S.state, free = st.user.free, pg = hero.progress;
+  const cost = (label, have, need) => h('div', { class: `cost ${!free && have < need ? 'short' : ''}` }, h('span', { class: 'muted' }, label), h('b', {}, `${fmt(have)} / ${fmt(need)}`));
+  const evo = pg.evolve;
+  const evoBox = evo
+    ? h('div', { class: 'evo-box' },
+      h('div', { class: 'row spread' }, h('b', {}, `Evoluir para ${evo.to}★`), h('small', { class: 'muted' }, `nível máximo ${hero.maxLevel} → ${evo.toMaxLevel}`)),
+      h('p', { class: 'muted' }, `Atributos sobem cerca de 15% e o herói pode subir mais ${evo.toMaxLevel - hero.maxLevel} níveis. O nível atual não se perde.`),
+      h('div', { class: 'costs' }, cost('Nível', hero.level, evo.needLevel), cost('Fitas', st.fitas, evo.fitas), cost('Ouro', st.gold, evo.gold)),
+      h('button', { class: 'btn red block', disabled: hero.level < evo.needLevel || (!free && (st.fitas < evo.fitas || st.gold < evo.gold)),
+        onclick: () => act(async () => { const r = await api('POST', '/api/hero/evolve', { hero: hero.key }); setState(r.state); toast(`${hero.short} agora tem ${r.stars}★!`); render(); }) },
+        hero.level < evo.needLevel ? `Chegue ao nível ${evo.needLevel} para evoluir` : `Evoluir para ${evo.to}★`))
+    : h('p', {}, h('b', {}, 'Estrelas no máximo (6★).'));
+  const aw = pg.awaken;
+  const awBox = h('div', { class: 'evo-box' },
+    h('div', { class: 'row spread' }, h('b', {}, `Despertar ${hero.awaken}/5`), h('small', { class: 'muted' }, `${hero.dupes} cópia${hero.dupes === 1 ? '' : 's'} repetida${hero.dupes === 1 ? '' : 's'}`)),
+    h('p', { class: 'muted' }, 'Cada nível dá +5% de vida, ataque e defesa. No 3, a habilidade própria recarga 1 turno mais rápido. No 5, o herói começa a luta com metade da barra de Ginga.'),
+    aw ? [h('div', { class: 'costs' }, cost('Cópias', hero.dupes, aw.copies), cost('Ouro', st.gold, aw.gold)),
+      h('button', { class: 'btn block', disabled: !free && (hero.dupes < aw.copies || st.gold < aw.gold),
+        onclick: () => act(async () => { const r = await api('POST', '/api/hero/awaken', { hero: hero.key }); setState(r.state); toast(`${hero.short} despertou: nível ${r.awaken}!`); render(); }) },
+        `Despertar (nível ${aw.to})`)] : h('p', {}, h('b', {}, 'Totalmente desperto.')),
+    hero.dupes > 0 ? h('div', { class: 'row release' },
+      h('small', { class: 'muted grow' }, `Não vai despertar? Libere cópias por ${pg.releaseFitas} Fitas cada.`),
+      h('button', { class: 'btn ghost small', onclick: () => act(async () => {
+        const r = await api('POST', '/api/hero/release', { hero: hero.key, count: 1 }); setState(r.state); toast(`+${r.fitas} Fitas`); render(); }) }, 'Liberar 1')) : null);
+  return h('section', { class: 'card evolution' }, h('h3', {}, 'Evolução'),
+    h('p', { class: 'muted' }, `Você tem ${fmt(st.fitas)} Fitas. Fitas vêm do idle, das masmorras e de cópias liberadas.`), evoBox, awBox);
+}
+
 function viewHeroDetail(main) {
   const st = S.state;
   const hero = st.heroes.find(x => x.key === S.heroDetail);
@@ -609,12 +645,13 @@ function viewHeroDetail(main) {
     h('button', { class: 'btn ghost small back', onclick: () => { S.heroDetail = null; render(); } }, '← Heróis'),
     h('section', { class: 'card' },
       h('div', { class: 'row' }, token(hero.cls, hero.el, hero.rarity, 84),
-        h('div', { class: 'grow' }, h('h2', {}, hero.name), h('div', { class: 'row' }, stars(hero.rarity), elTag(hero.el)),
+        h('div', { class: 'grow' }, h('h2', {}, hero.name), h('div', { class: 'row' }, heroStars(hero), elTag(hero.el)),
           h('div', { class: 'muted' }, `${hero.clsName} · ${hero.role} · Nv ${hero.level}/${hero.maxLevel}`),
           h('div', { class: 'pw big' }, `Poder ⚔ ${fmt(hero.power)}`))),
       h('p', { class: 'muted' }, S.catalog.heroes[hero.key].bio),
       statGrid(hero.stats, hero.base),
       hero.stats.sets.length ? h('p', {}, h('b', {}, 'Conjuntos ativos: '), hero.stats.sets.map(s => S.catalog.sets[s].name).join(', ')) : null),
+    evolutionCard(hero),
     h('section', { class: 'card' },
       h('h3', {}, 'Equipamentos'),
       h('div', { class: 'gear-row' }, ['arma', 'armadura', 'acessorio'].map(s => slotBtn('equip', s)))),
@@ -676,6 +713,7 @@ function viewMochila(main) {
     h('div', { class: 'row spread' }, h('h2', { class: 'title' }, 'Mochila'), h('span', { class: 'muted' }, `${st.items.length}/${st.bagMax} itens`)),
     h('div', { class: 'res-row' },
       h('span', {}, h('b', {}, fmt(st.minerio)), ' minério'),
+      h('span', {}, h('b', {}, fmt(st.fitas)), ' Fitas'),
       h('span', {}, h('b', {}, fmt(st.protecao)), ' Pedra de Proteção')),
     segmented([['patua', 'Patuás'], ['equip', 'Ferreiro'], ['album', 'Álbum']], S.bagView, k => { S.bagView = k; S.sellArmed = null; render(); }));
   if (S.bagView === 'album') return viewAlbum(main);
@@ -916,6 +954,9 @@ function viewGuia(main) {
     h('p', { class: 'muted' }, 'No ferreiro (Mochila → Ferreiro) o equipamento sobe até +20. Até +10 nunca falha; depois a chance cai de 70% a 10% e a falha tira nível, a não ser que você use a Pedra de Proteção. Cada equipamento aceita uma figurinha.')),
     h('section', { class: 'card' }, h('h3', {}, 'Recursos'),
       ...Object.values(G().resources).map(r => h('div', { class: 'res-entry' }, h('b', {}, r.name), h('p', {}, r.desc), h('small', { class: 'muted' }, `Onde conseguir: ${r.source}`)))),
+    h('section', { class: 'card' }, h('h3', {}, 'Evolução de heróis'),
+      h('p', {}, 'Todo herói pode chegar a 6★, até os de 3★. Com o herói no nível máximo, gaste Fitas e ouro para ganhar uma estrela: os atributos sobem cerca de 15% e o nível máximo aumenta (3★ 30, 4★ 35, 5★ 40, 6★ 45). O nível atual não se perde.'),
+      h('p', {}, 'Cópias repetidas da Invocação servem para Despertar o herói (até 5 níveis: +5% de vida, ataque e defesa por nível; no 3 a habilidade própria recarrega mais rápido; no 5 a luta começa com metade da Ginga) ou podem ser liberadas por Fitas.')),
     h('section', { class: 'card' }, h('h3', {}, 'Figurinhas'),
       h('p', {}, 'Cada inimigo e cada chefe tem uma figurinha. Colada no álbum, dá +1% de vida para todos os heróis, para sempre; cada página completa dá +3% de ataque. Cópias extras podem ser encaixadas no equipamento para um bônus maior. No álbum (Mochila → Álbum), toque numa figurinha para ver onde ela cai.')));
 }

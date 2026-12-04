@@ -349,3 +349,11 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .comp-hero small { font-size: 11px; text-align: center; line-height: 1.1; }
 .comp-hero.focus { border-color: var(--ink); background: var(--paper-2); }
 .comp-hero.missing .token { opacity: .35; filter: grayscale(.7); }
+.stars .evo { color: #c0392b; }
+.stars .awk { display: inline-block; margin-left: 4px; font-size: 10px; font-weight: 800; padding: 0 4px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--ochre); color: var(--ink); vertical-align: middle; }
+.evo-box { border-top: 1px dashed var(--ink-2); padding: 10px 0 4px; }
+.evo-box p { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 8px 0; }
+.cost { display: flex; flex-direction: column; border: 1.5px solid var(--ink); padding: 4px 6px; background: var(--paper); }
+.cost.short b { color: #c0392b; }
+.release { align-items: center; gap: 8px; margin-top: 8px; }

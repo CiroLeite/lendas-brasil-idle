@@ -22,7 +22,10 @@ export function buildParty(partyHeroes) {
   return partyHeroes.map((h, i) => {
     const s = h.stats || { ...heroStats(h.hero_key, h.level), crit: 10, cdmg: 50 };
     const def = HEROES[h.hero_key];
-    return unit(`h${i}`, 'ally', def.name, def.el, s, def.cls, h.hero_key);
+    const u = unit(`h${i}`, 'ally', def.name, def.el, s, def.cls, h.hero_key);
+    u.awaken = h.awaken || 0;
+    if (u.awaken >= 5) u.ginga = 50; // despertar 5: começa com metade da Ginga
+    return u;
   });
 }
 
@@ -300,7 +303,7 @@ export function simulate(allies, enemies, seed) {
       const someoneHurt = allies.some(a => a.hp / a.maxHp < 0.75);
       if (!healsFirst || someoneHurt) {
         runEffects(u, s2.fx, ev);
-        ev.kind = 'skill'; ev.name = s2.name; u.cd2 = s2.cd; ev.used = 's2';
+        ev.kind = 'skill'; ev.name = s2.name; u.cd2 = Math.max(1, s2.cd - (u.awaken >= 3 ? 1 : 0)); ev.used = 's2';
         return;
       }
     }
