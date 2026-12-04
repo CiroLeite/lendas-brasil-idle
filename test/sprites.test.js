@@ -16,3 +16,12 @@ test('todo herói tem sprite gerado, e só com cores da paleta', () => {
     assert.equal(readFileSync(`public/sprites/h/${k}.png`).subarray(1, 4).toString(), 'PNG');
   }
 });
+
+test('todo inimigo comum e chefe tem sprite', async () => {
+  const { STICKERS } = await import('../src/game/gear.js');
+  const { ENEMY_SPRITE_KEYS } = await import('../public/sprites/index.js');
+  for (const k of Object.keys(STICKERS)) {
+    assert.ok(ENEMY_SPRITE_KEYS.has(k), `sem sprite: ${k}`);
+    assert.ok(existsSync(`public/sprites/e/${k}.png`), `sem PNG: ${k}`);
+  }
+});

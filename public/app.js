@@ -2,7 +2,8 @@
 // Nenhuma regra de jogo (chance, dano, recompensa) é decidida aqui.
 import { heroSvg, enemySvg, patuaSvg, equipSvg, stickerSvg, ICONS } from './art.js';
 import { qrSvg } from './qr.js';
-import { HERO_SPRITE_KEYS } from './sprites/index.js';
+import { HERO_SPRITE_KEYS, ENEMY_SPRITE_KEYS } from './sprites/index.js';
+const espr = k => (k && ENEMY_SPRITE_KEYS.has(k) ? k : null);
 
 const S = {
   catalog: null, state: null, fetchedAt: 0, tab: 'base', busy: false,
@@ -442,7 +443,7 @@ function stagePanel() {
     info?.boss ? h('p', { class: 'boss-lore' }, G().bosses[info.enemies[0].key]?.lore || '') : null,
     info?.guardian ? h('p', { class: 'guardian-note' }, 'Guardiã da natureza: aqui não é caçada. Vencer a prova faz ela reconhecer a party e passar a proteger o mapa.') : null,
     info ? h('div', { class: 'enemy-list' }, info.enemies.map(e =>
-      h('div', { class: 'e' }, h('span', { class: 'token', html: enemySvg(e.el, e.boss, 30) }), e.name, ' ', elTag(e.el)))) : h('p', { class: 'muted' }, 'Carregando…'),
+      h('div', { class: 'e' }, h('span', { class: 'token', html: enemySvg(e.el, e.boss, 30, espr(e.key)) }), e.name, ' ', elTag(e.el)))) : h('p', { class: 'muted' }, 'Carregando…'),
     info ? powerBox(info.recPower, info.winChance) : powerBox(S.catalog.power.stages[n], null),
     info && n > st.stageMax ? h('p', { class: 'muted' }, `Primeira vitória: ${fmt(info.firstClear.gold)} ouro e ${info.firstClear.patacas} patacas${n % 3 === 0 ? ' + equipamento' : ''}${info.boss ? ' + Pedra de Proteção + figurinha do chefe' : ''}.`) : null,
     h('div', { class: 'row' },
@@ -469,7 +470,7 @@ function viewDesafios(main) {
       h('p', { class: 'muted lore' }, t.desc),
       !t.unlocked ? h('p', {}, h('b', {}, 'Abre depois do estágio 30 da campanha.')) : [
         h('h3', {}, `Patamar ${t.floor}${t.boss ? ' · chefe' : ''}`),
-        h('div', { class: 'enemy-row' }, t.enemies.map(e => h('div', { class: 'enemy' }, svg(enemySvg(e.el, e.boss, 46)), h('small', {}, e.name)))),
+        h('div', { class: 'enemy-row' }, t.enemies.map(e => h('div', { class: 'enemy' }, svg(enemySvg(e.el, e.boss, 46, espr(e.key))), h('small', {}, e.name)))),
         powerBox(t.recPower, t.winChance),
         h('p', {}, h('b', {}, 'Primeira vitória: '), rewardText(Object.fromEntries(Object.entries(t.reward).filter(([, v]) => v)))),
         h('button', { class: 'btn red block', onclick: () => act(async () => {
@@ -588,7 +589,7 @@ function playBattle(r, title, summary) {
     const mk = u => {
       const hp = bar(100), g = bar(0, 'g');
       const el = h('div', { class: `bu ${u.side}` },
-        h('span', { class: 'token', html: u.side === 'ally' ? heroSvg(u.cls, u.el, S.catalog.heroes[u.key]?.rarity || 3, 58, HERO_SPRITE_KEYS.has(u.key) ? u.key : null) : enemySvg(u.el, u.boss, 58) }),
+        h('span', { class: 'token', html: u.side === 'ally' ? heroSvg(u.cls, u.el, S.catalog.heroes[u.key]?.rarity || 3, 58, HERO_SPRITE_KEYS.has(u.key) ? u.key : null) : enemySvg(u.el, u.boss, u.boss ? 76 : 58, espr(u.key)) }),
         h('div', { class: 'nm' }, u.name), hp, u.side === 'ally' ? g : null);
       nodes[u.id] = { el, hp, g, max: u.maxHp };
       return el;
@@ -646,7 +647,7 @@ function playBattle(r, title, summary) {
         !anyWin && r.damage == null ? h('p', {}, 'A party precisa ficar mais forte: suba nível, equipe patuás e refine no ferreiro.') : null,
         itemDrops.length || stickerDrops.length ? h('div', { class: 'drops' },
           itemDrops.map(d => h('div', { class: 'drop' }, itemArt(d.item, 44), h('small', {}, d.item.kind === 'patua' ? d.item.rarityName : d.item.name.split(' ').slice(-1)[0]))),
-          stickerDrops.map(d => { const c = S.catalog.stickers[d.key]; return h('div', { class: 'drop' }, svg(stickerSvg(c.el || 'sol', c.boss, true, 36)), h('small', {}, 'Figurinha')); })) : null,
+          stickerDrops.map(d => { const c = S.catalog.stickers[d.key]; return h('div', { class: 'drop' }, svg(stickerSvg(c.el || 'sol', c.boss, true, 36, espr(d.key))), h('small', {}, 'Figurinha')); })) : null,
         other.length ? h('p', { class: 'muted' }, `Também: ${other.join(', ')}.`) : null,
         h('button', { class: 'btn red block', onclick: () => { root.remove(); resolve(); } }, 'Continuar'))));
     })();
@@ -963,7 +964,7 @@ function viewItemDetail(main, it) {
         return h('button', { class: 'plain sticker-opt', onclick: () => act(async () => {
           const r = await api('POST', '/api/sticker/socket', { key: s.key, itemId: it.id });
           setState(r.state); toast(`${c.name} encaixada!`); render();
-        }) }, svg(stickerSvg(c.el || 'sol', c.boss, true, 40)), h('small', {}, `${c.name} ×${s.count}`),
+        }) }, svg(stickerSvg(c.el || 'sol', c.boss, true, 40, espr(s.key))), h('small', {}, `${c.name} ×${s.count}`),
           h('small', { class: 'muted' }, Object.entries(c.bonus).map(([k, v]) => statLine(k, v)).join(', ')));
       })) : h('p', { class: 'muted' }, 'Nenhuma figurinha solta.'));
   }
@@ -1009,7 +1010,7 @@ function viewAlbum(main) {
       h('div', { class: 'album' }, st.stickers.filter(s => S.catalog.stickers[s.key].region === pg.id).map(s => {
         const c = S.catalog.stickers[s.key];
         return h('div', { class: `album-slot ${s.inAlbum ? 'pasted' : ''} ${S.stickerSel === s.key ? 'sel' : ''}`, onclick: () => { S.stickerSel = S.stickerSel === s.key ? null : s.key; render(); } },
-          svg(stickerSvg(c.el || 'sol', c.boss, s.inAlbum || s.count > 0, 60)),
+          svg(stickerSvg(c.el || 'sol', c.boss, s.inAlbum || s.count > 0, 60, espr(s.key))),
           h('small', {}, s.inAlbum || s.count > 0 ? c.name : '???'),
           s.count ? h('small', { class: 'muted' }, `${s.count} solta${s.count > 1 ? 's' : ''}`) : null,
           !s.inAlbum && s.count > 0 ? h('button', { class: 'btn small', onclick: ev => { ev.stopPropagation(); act(async () => {
@@ -1142,10 +1143,10 @@ function viewGuia(main) {
       const bosses = Object.entries(G().bosses).filter(([, b]) => b.region === r.id);
       const mobs = Object.entries(G().mobs).filter(([, m]) => m.region === r.id);
       main.append(h('section', { class: 'card' }, h('h3', {}, r.name), h('p', { class: 'muted lore' }, G().regions[r.id]),
-        ...bosses.map(([k, b]) => h('div', { class: 'enemy-entry boss' }, svg(enemySvg(b.el, true, 44)),
+        ...bosses.map(([k, b]) => h('div', { class: 'enemy-entry boss' }, svg(enemySvg(b.el, true, 52, espr(k))),
           h('div', {}, h('b', {}, b.name, ' '), elTag(b.el), h('span', { class: 'tag' }, b.guardian ? `Prova · estágio ${b.stage}` : `Chefe · estágio ${b.stage}`),
             h('p', {}, b.lore), h('small', { class: 'muted' }, `Figurinha: ${G().stickers[k]}`)))),
-        ...mobs.map(([k, m]) => h('div', { class: 'enemy-entry' }, svg(enemySvg(m.el, false, 40)),
+        ...mobs.map(([k, m]) => h('div', { class: 'enemy-entry' }, svg(enemySvg(m.el, false, 48, espr(k))),
           h('div', {}, h('b', {}, m.name, ' '), elTag(m.el), h('p', {}, m.lore),
             h('small', { class: 'muted' }, m.stages.length ? `Aparece nos estágios ${m.stages.join(', ')}.` : 'Aparece nas masmorras.'))))));
     }

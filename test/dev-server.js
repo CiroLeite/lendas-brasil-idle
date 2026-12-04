@@ -40,7 +40,7 @@ createServer(async (req, res) => {
     env.DB.raw.exec(`UPDATE players SET stage_max = 52, farm_stage = 52, gold = 900000, minerio = 500;
       UPDATE heroes SET level = 30;
       INSERT OR IGNORE INTO heroes (user_id, hero_key, level, created_at) VALUES (1, 'mc', 30, 1), (1, 'nina', 30, 2), (1, 'catireiro', 30, 3), (1, 'raimundo', 30, 4);
-      INSERT INTO stickers (user_id, sticker_key, count, in_album) VALUES (1, 'ema', 1, 1), (1, 'cupinzeiro', 0, 1), (1, 'seriema', 1, 0), (1, 'pe_de_garrafa', 0, 1), (1, 'piranha', 2, 0);`);
+      INSERT OR IGNORE INTO stickers (user_id, sticker_key, count, in_album) VALUES (1, 'ema', 1, 1), (1, 'cupinzeiro', 0, 1), (1, 'seriema', 1, 0), (1, 'pe_de_garrafa', 0, 1), (1, 'piranha', 2, 0);`);
     res.writeHead(200); res.end('ok'); return;
   }
   if (req.url === '/__dev/admin') { env.DB.raw.exec('UPDATE users SET is_admin = 1 WHERE id = 1'); res.writeHead(200); res.end('ok'); return; }

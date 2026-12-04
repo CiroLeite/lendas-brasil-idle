@@ -1,6 +1,7 @@
 // Monta um herói a partir da definição (usado pelo gerador e pelos testes).
 import { Canvas } from './engine.mjs';
 import { BODIES, BODY_Y, PROPS, CREATURES } from './parts.mjs';
+import { ENEMY_TEMPLATES, EYE } from './enemies.mjs';
 
 function stampProp(cv, p, slots, off = [0, 0]) {
   let prop = typeof p === 'string' ? PROPS[p] : p;
@@ -22,3 +23,21 @@ export function buildHero(def) {
   return [cv, cv.breathe(22)];
 }
 
+
+// Inimigos: modelo (ou corpo humano) + adereços, espelhado para olhar para a esquerda.
+export function buildEnemy(def) {
+  let cv = new Canvas();
+  const slots = { E: EYE[def.el], ...def.slots };
+  for (const p of def.behind || []) stampProp(cv, p, slots);
+  if (def.tpl) {
+    const t = ENEMY_TEMPLATES[def.tpl] || CREATURES[def.tpl]?.rows;
+    const base = CREATURES[def.tpl]?.legend || {};
+    cv.stamp(t, 0, 0, { ...base, ...slots, ...(def.tpl === 'boitata' ? def.slots : {}), E: slots.E });
+  }
+  if (def.body) cv.stamp(BODIES[def.body], 0, BODY_Y, slots);
+  for (const p of def.front || []) stampProp(cv, p, slots);
+  if (!def.noMirror) cv = cv.mirror();
+  cv.outline();
+  cv.shadow(16, 30, 7, 1);
+  return [cv, cv.breathe(22)];
+}

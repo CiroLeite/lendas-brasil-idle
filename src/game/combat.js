@@ -32,13 +32,13 @@ export function buildParty(partyHeroes) {
 }
 
 export function buildEnemies(enemies) {
-  return enemies.map((e, i) => unit(`e${i}`, 'enemy', e.name, e.el, e, null, null, e.boss));
+  return enemies.map((e, i) => unit(`e${i}`, 'enemy', e.name, e.el, e, null, e.key || null, e.boss));
 }
 
 function unit(id, side, name, el, s, cls, key, boss = false) {
   return { id, side, name, el, cls, key, boss,
     hp: s.hp, maxHp: s.hp, atk: s.atk, def: s.def, spd: s.spd, crit: s.crit ?? 5, cdmg: s.cdmg ?? 50,
-    gauge: 0, cd: 0, cd2: 1, ginga: 0, buffs: [], actions: 0, kit: key ? KITS[key] : null, standUsed: false };
+    gauge: 0, cd: 0, cd2: 1, ginga: 0, buffs: [], actions: 0, kit: (side === 'ally' && key && KITS[key]) || null, standUsed: false };
 }
 
 function has(u, type) { return u.buffs.some(b => b.type === type); }

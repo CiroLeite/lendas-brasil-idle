@@ -12,12 +12,14 @@ export class Canvas {
       const x = flip ? x0 + row.length - 1 - i : x0 + i;
       if (ch === '.' || ch === ' ') return;
       if (ch === '_') return this.set(x, y0 + y, null);
+      if (ch in legend && legend[ch] === null) return;
       const c = legend[ch] ?? (PALETTE[ch] ? ch : undefined);
       if (c === undefined) throw new Error(`cor sem legenda: "${ch}"`);
       this.set(x, y0 + y, c);
     }));
     return this;
   }
+  mirror() { const c = this.clone(); for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) c.set(x, y, this.get(this.w - 1 - x, y)); return c; }
   clone() { const c = new Canvas(this.w, this.h); c.px = [...this.px]; return c; }
   // Contorno de 1 px: cada vazio vizinho (4 direções) de um pixel pintado recebe o tom escuro daquela cor.
   outline() {

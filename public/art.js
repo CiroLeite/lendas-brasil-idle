@@ -73,8 +73,19 @@ export function heroSvg(cls, el, rarity = 3, size = 64, sprite = null) {
 }
 
 // Inimigos: rosto de assombração com olhos acesos; chefes ganham chifres e coroa de raios.
-export function enemySvg(el, boss = false, size = 64) {
+export function enemySvg(el, boss = false, size = 64, sprite = null) {
   const c = EL[el] || '#999';
+  if (sprite) {
+    const id = `ec${++clipSeq}`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    ${boss ? rays('#c8361f', 20) : ''}
+    <circle cx="32" cy="32" r="${boss ? 27 : 26}" fill="${INK}" stroke="${c}" stroke-width="3"/>
+    <clipPath id="${id}"><circle cx="32" cy="32" r="24.5"/></clipPath>
+    <g clip-path="url(#${id})"><circle cx="32" cy="32" r="25" fill="#d9ccb0"/>
+      <image href="/sprites/e/${sprite}.png" x="8" y="5" width="96" height="48" preserveAspectRatio="none" image-rendering="pixelated">
+      <animate attributeName="x" values="8;-40" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/></image></g>
+  </svg>`;
+  }
   return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
     ${boss ? rays('#c8361f', 20) : ''}
     ${boss ? `<path d="M16 20 L12 4 L24 16Z M48 20 L52 4 L40 16Z" fill="${INK}"/>` : ''}
@@ -136,8 +147,10 @@ export function equipSvg(slot, rarity, size = 56) {
 }
 
 // Figurinha: rosto da criatura numa moldura de álbum. Não colada = silhueta.
-export function stickerSvg(el, boss, owned, size = 64) {
-  const inner = enemySvg(owned ? el : 'none', boss, 48).replace(/<svg[^>]*>|<\/svg>/g, '');
+export function stickerSvg(el, boss, owned, size = 64, sprite = null) {
+  const inner = (owned && sprite
+    ? `<svg x="0" y="0" width="64" height="64" viewBox="0 0 32 32"><image href="/sprites/e/${sprite}.png" width="64" height="32" image-rendering="pixelated"/></svg>`
+    : enemySvg(owned ? el : 'none', boss, 48).replace(/<svg[^>]*>|<\/svg>/g, ''));
   return `<svg width="${size}" height="${Math.round(size * 1.25)}" viewBox="0 0 64 80" aria-hidden="true">
     <rect x="2" y="2" width="60" height="76" rx="5" fill="${owned ? PAPER : '#d9ccb0'}" stroke="${INK}" stroke-width="2.5"/>
     <rect x="7" y="7" width="50" height="50" rx="3" fill="${owned ? (EL[el] || '#999') : '#bfb196'}" opacity="${owned ? 0.25 : 0.6}"/>
