@@ -263,3 +263,29 @@ test('código do painel ADM só é entregue para ADM', async () => {
   const { readFileSync } = await import('node:fs');
   assert.ok(!readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').includes('/api/admin/grant'), 'app.js público não tem o painel');
 });
+
+test('todo herói tem kit completo, build válida e aparece em um time recomendado', async () => {
+  const { HEROES } = await import('../src/game/data.js');
+  const { KITS } = await import('../src/game/kits.js');
+  const { COMPS } = await import('../src/game/comps.js');
+  const { SETS, STICKERS, STATS } = await import('../src/game/gear.js');
+  const { GUIDE } = await import('../src/game/guide.js');
+  const count = { 3: 0, 4: 0, 5: 0 };
+  for (const [k, h] of Object.entries(HEROES)) {
+    count[h.rarity]++;
+    const kit = KITS[k];
+    assert.ok(kit, `kit de ${k}`);
+    for (const part of ['basic', 's2', 'passive', 'ginga']) assert.ok(kit[part]?.name && kit[part]?.desc, `${k}.${part}`);
+    assert.ok(kit.s2.fx.length && kit.ginga.fx.length, `efeitos de ${k}`);
+    for (const s of kit.build.sets) assert.ok(SETS[s], `${k}: conjunto ${s}`);
+    for (const s of kit.build.stickers) assert.ok(STICKERS[s], `${k}: figurinha ${s}`);
+    for (const s of [...Object.values(kit.build.mains), ...kit.build.subs]) assert.ok(STATS[s], `${k}: atributo ${s}`);
+    assert.ok(GUIDE.heroes[k].comps.length >= 1, `${k} sem time recomendado`);
+  }
+  assert.equal(count[5], 10);
+  for (const [id, c] of Object.entries(COMPS)) {
+    assert.equal(new Set(c.heroes).size, 4, id);
+    for (const h of c.heroes) assert.ok(HEROES[h], `${id}: ${h}`);
+  }
+  assert.ok(!JSON.stringify(GUIDE).includes('"fx"'), 'efeitos internos não vão para o cliente');
+});

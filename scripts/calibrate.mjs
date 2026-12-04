@@ -1,4 +1,4 @@
-// Calibra LATE_GROWTH: um time no máximo deve vencer ~60% o chefe final (estágio 70).
+// Calibra LATE_GROWTH: times de fim de jogo no máximo devem vencer, em média, ~60% o chefe final (estágio 70).
 // Uso: node scripts/calibrate.mjs  → mostra o valor e a curva de times de referência.
 import { simulate, buildParty, buildEnemies } from '../src/game/combat.js';
 import { stageInfo, heroStats, _setLateGrowthForCalibration, RARITY_MAX_LEVEL, HEROES } from '../src/game/data.js';
@@ -32,21 +32,24 @@ function winRate(party, n) {
   return w / SIMS;
 }
 const KEYS = ['peao', 'mc', 'nina', 'raizeira'];
+// Referência do fim de jogo: um time misto e três times recomendados fortes (ver comps.js).
+const ENDGAME = [KEYS, ['lanceiro', 'violeiro', 'arpoador', 'curandeira'], ['muralista', 'nina', 'mc', 'raizeira'], ['ventania', 'capoeira_lapa', 'nina', 'toinha']];
+const avgWin = (prof, n) => ENDGAME.reduce((s, k) => s + winRate(team(k, prof), n), 0) / ENDGAME.length;
 const MAX = { level: 40, pr: 5, pl: 12, ref: 20, album: true };
 const MID = { level: 35, pr: 4, pl: 9, ref: 13, album: false };
 const EARLY = { level: 30, pr: 3, pl: 6, ref: 10, album: false };
 
-let lo = 1.2, hi = 12;
+let lo = 1.2, hi = 40;
 for (let i = 0; i < 18; i++) {
   const mid = Math.sqrt(lo * hi);
   _setLateGrowthForCalibration(mid);
-  if (winRate(team(KEYS, MAX), 70) >= 0.6) lo = mid; else hi = mid;
+  if (avgWin(MAX, 70) >= 0.6) lo = mid; else hi = mid;
 }
 const g = +lo.toFixed(2);
 _setLateGrowthForCalibration(g);
 console.log('LATE_GROWTH =', g);
 for (const [name, prof] of [['no máximo', MAX], ['meio do caminho', MID], ['início do fim de jogo', EARLY]]) {
-  console.log(name.padEnd(22), [30, 40, 50, 60, 70].map(n => `${n}:${Math.round(winRate(team(KEYS, prof), n) * 100)}%`).join('  '));
+  console.log(name.padEnd(22), [30, 40, 50, 60, 70].map(n => `${n}:${Math.round(avgWin(prof, n) * 100)}%`).join('  '));
 }
 if (process.argv[2] === 'detalhe') {
   for (const [name, prof] of [['máximo', MAX], ['meio', MID], ['início', EARLY]])

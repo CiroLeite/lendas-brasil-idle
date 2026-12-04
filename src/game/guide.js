@@ -4,6 +4,7 @@
 import { HEROES, CLASSES, MOBS, BOSSES, REGIONS, MAPS, MAX_STAGE, stageInfo } from './data.js';
 import { SETS, STICKERS, DUNGEONS } from './gear.js';
 import { KITS, CLASS_INFO } from './kits.js';
+import { COMPS } from './comps.js';
 import { MOB_LORE, BOSS_LORE, REGION_LORE, MAP_LORE, DUNGEON_LORE, SET_TIPS, EQUIP_INFO, EQUIP_SOURCE, RESOURCES } from './lore.js';
 
 function ranges(nums) {
@@ -55,6 +56,7 @@ function buildGuide() {
           { slot: 'Golpe de Ginga', name: kit.ginga.name, desc: `${kit.ginga.desc} Sai quando a barra de Ginga enche (ela enche ao agir e ao apanhar).` },
         ],
         build: kit.build,
+        comps: Object.keys(COMPS).filter(c => COMPS[c].heroes.includes(k)),
       }];
     })),
     classes: Object.fromEntries(Object.keys(CLASSES).map(k => [k, CLASS_INFO[k]])),
@@ -71,6 +73,7 @@ function buildGuide() {
     stickers: stickerSource,
     equip: { info: EQUIP_INFO, source: EQUIP_SOURCE },
     resources: RESOURCES,
+    comps: COMPS,
   };
 }
 

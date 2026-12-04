@@ -1,3 +1,4 @@
+import { EXTRA_KITS } from './kits-extra.js';
 // Kit de cada herói: história, habilidades e build recomendada.
 // As habilidades são DADOS que o simulador de combate (combat.js) executa no servidor.
 //
@@ -209,6 +210,8 @@ export const KITS = {
 };
 
 // Habilidade de classe (s1) e sua descrição já vêm de CLASSES em data.js.
+
+Object.assign(KITS, EXTRA_KITS);
 
 export const CLASS_INFO = {
   vaqueiro: 'Os vaqueiros ficam na frente. Atraem os ataques para si e aguentam muito dano. Toda party precisa de um tanque nas regiões mais difíceis.',

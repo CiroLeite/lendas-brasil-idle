@@ -554,6 +554,22 @@ function setSourceText(k) {
   const f = G().sets[k].from;
   return f.length ? f.map(d => `${d.name} (abre no estágio ${d.unlock})`).join(' ou ') : 'ainda não cai em nenhuma masmorra.';
 }
+function compCard(id, focus) {
+  const c = G().comps[id];
+  const owned = new Set(S.state.heroes.map(x => x.key));
+  return h('div', { class: 'comp' },
+    h('div', { class: 'comp-head' }, h('b', {}, c.name), h('span', { class: 'tag' }, c.goal)),
+    h('small', { class: 'muted' }, c.when),
+    h('div', { class: 'comp-team' }, c.heroes.map(k => {
+      const d = S.catalog.heroes[k];
+      return h('button', { class: `plain comp-hero ${k === focus ? 'focus' : ''} ${owned.has(k) ? '' : 'missing'}`, title: d.name,
+        onclick: () => go('guia', { guideView: 'herois', guideHero: k }) },
+        token(d.cls, d.el, d.rarity, 44), h('small', {}, d.short));
+    })),
+    h('p', {}, c.why),
+    c.swap ? h('p', { class: 'muted' }, h('b', {}, 'Trocas: '), c.swap) : null);
+}
+
 function heroKitSections(key) {
   const g = G().heroes[key];
   const d = S.catalog.heroes[key];
@@ -573,6 +589,9 @@ function heroKitSections(key) {
       h('p', {}, h('b', {}, 'Secundários, do mais ao menos importante: '), b.subs.map(statName).join(' › '), '.'),
       h('p', {}, h('b', {}, 'Figurinhas no equipamento: '), b.stickers.map(stickerName).join(', '), '.'),
       h('p', { class: 'muted' }, b.tip)),
+    h('section', { class: 'card' }, h('h3', {}, 'Times recomendados'),
+      h('p', { class: 'muted' }, 'Heróis apagados são os que você ainda não tem. Toque num herói para ver o guia dele.'),
+      ...g.comps.map(id => compCard(id, key))),
   ];
 }
 
@@ -834,7 +853,7 @@ function viewAdminLoader(main) {
 function viewGuia(main) {
   const view = S.guideView || 'herois';
   main.append(h('h2', { class: 'title' }, 'Guia do jogo'),
-    segmented([['herois', 'Heróis'], ['inimigos', 'Inimigos'], ['patuas', 'Patuás'], ['itens', 'Itens']], view, k => { S.guideView = k; S.guideHero = null; render(); }));
+    segmented([['herois', 'Heróis'], ['times', 'Times'], ['inimigos', 'Inimigos'], ['patuas', 'Patuás'], ['itens', 'Itens']], view, k => { S.guideView = k; S.guideHero = null; render(); }));
   if (view === 'herois') {
     if (S.guideHero) {
       const k = S.guideHero, d = S.catalog.heroes[k];
@@ -848,12 +867,20 @@ function viewGuia(main) {
       return;
     }
     for (const r of S.catalog.regions) {
-      const list = Object.entries(S.catalog.heroes).filter(([, d]) => d.region === r.id);
+      const list = Object.entries(S.catalog.heroes).filter(([, d]) => d.region === r.id).sort((a, b) => b[1].rarity - a[1].rarity);
       if (!list.length) continue;
       main.append(h('section', { class: 'card' }, h('h3', {}, r.name),
         h('div', { class: 'guide-heroes' }, list.map(([k, d]) => h('button', { class: 'plain guide-hero', onclick: () => { S.guideHero = k; render(); window.scrollTo(0, 0); } },
           token(d.cls, d.el, d.rarity, 56), h('b', {}, d.short), h('small', { class: 'muted' }, S.catalog.classes[d.cls].name), stars(d.rarity))))));
     }
+    return;
+  }
+  if (view === 'times') {
+    main.append(h('p', { class: 'muted' }, 'Combinações de party pensadas para cada objetivo. Heróis apagados são os que você ainda não tem; toque num herói para ver o guia dele.'));
+    const byGoal = {};
+    for (const [id, c] of Object.entries(G().comps)) (byGoal[c.goal] ||= []).push(id);
+    for (const [goal, ids] of Object.entries(byGoal))
+      main.append(h('section', { class: 'card' }, h('h3', {}, goal), ...ids.map(id => compCard(id))));
     return;
   }
   if (view === 'inimigos') {

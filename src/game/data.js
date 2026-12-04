@@ -79,6 +79,63 @@ export const HEROES = {
     bio: 'Payada de improviso ao pé do fogo de chão, com a cuia na mão.' },
   peao:      { name: 'Peão de Estância', short: 'Peão', cls: 'vaqueiro', el: 'fogo', rarity: 3, region: 'pampa',
     bio: 'Laça o touro mais xucro da coxilha e ainda volta a tempo do chimarrão.' },
+
+  // ---------- Heróis 0.4 ----------
+  // Sertão
+  cangaceira: { name: 'Rosa Cangaceira', short: 'Rosa', cls: 'mateiro', el: 'sol', rarity: 5, region: 'sertao',
+    bio: 'Chapéu de meia-lua cravejado de estrelas e pontaria que não perdoa; o sol do sertão anda com ela.' },
+  caboclo: { name: 'Caboclo de Lança', short: 'Caboclo', cls: 'brincante', el: 'fogo', rarity: 4, region: 'sertao',
+    bio: 'Gola de lantejoula, cravo na boca e lança enfeitada: o maracatu rural passa e o chão treme.' },
+  // Cerrado e Chapadas
+  folia: { name: 'Mestra da Folia de Reis', short: 'Mestra Folia', cls: 'brincante', el: 'sol', rarity: 5, region: 'cerrado',
+    bio: 'Leva a bandeira dos Santos Reis de casa em casa; onde a folia canta, ninguém fica para trás.' },
+  violeiro: { name: 'Violeiro Encantado', short: 'Violeiro', cls: 'repentista', el: 'agua', rarity: 5, region: 'cerrado',
+    bio: 'Aprendeu a viola caipira à meia-noite, numa encruzilhada; o que ele toca, a mata obedece.' },
+  pantaneiro: { name: 'Boiadeiro Pantaneiro', short: 'Boiadeiro', cls: 'vaqueiro', el: 'agua', rarity: 4, region: 'cerrado',
+    bio: 'Atravessa a boiada pelo alagado com o berrante na mão; água pela cintura não assusta ele.' },
+  garimpeiro: { name: 'Bastião Garimpeiro', short: 'Bastião', cls: 'capoeirista', el: 'sol', rarity: 4, region: 'cerrado',
+    bio: 'Bateia numa mão, picareta na outra; quebra pedra da Chapada e quebra assombração também.' },
+  lurdinha: { name: 'Violeira Lurdinha', short: 'Lurdinha', cls: 'repentista', el: 'mata', rarity: 3, region: 'cerrado',
+    bio: 'Moda de viola na varanda e no palco da festa do peão; canta e a roça inteira anima.' },
+  // Rios e Várzeas
+  curandeira: { name: 'Curandeira do Igarapé', short: 'Curandeira', cls: 'rezadeira', el: 'agua', rarity: 5, region: 'rios',
+    bio: 'Conhece cada folha da floresta e cada remanso do igarapé; a cura dela vem com a maré.' },
+  arpoador: { name: 'Arpoador do Pirarucu', short: 'Arpoador', cls: 'pescador', el: 'mata', rarity: 5, region: 'rios',
+    bio: 'Espera imóvel na canoa a hora certa; quando o pirarucu sobe para respirar, o arpão já foi.' },
+  seringueira: { name: 'Seringueira Chica', short: 'Chica', cls: 'mateiro', el: 'mata', rarity: 4, region: 'rios',
+    bio: 'Corta seringa antes do sol nascer e conhece trilhas que nenhum mapa mostra.' },
+  peconheiro: { name: 'Peconheiro Davi', short: 'Davi', cls: 'mateiro', el: 'sol', rarity: 3, region: 'rios',
+    bio: 'Sobe no açaizeiro com a peconha nos pés em segundos e desce com o cacho inteiro.' },
+  carimbo: { name: 'Tocadora de Carimbó', short: 'Carimbó', cls: 'brincante', el: 'agua', rarity: 3, region: 'rios',
+    bio: 'Saia rodada, curimbó batendo e a roda inteira gira junto com ela.' },
+  canoeira: { name: 'Canoeira Rosinha', short: 'Rosinha', cls: 'capoeirista', el: 'agua', rarity: 3, region: 'rios',
+    bio: 'Rema contra a correnteza desde menina; o remo dela é também arma.' },
+  // Metrópole
+  muralista: { name: 'Muralista da Laje', short: 'Muralista', cls: 'grafiteiro', el: 'mata', rarity: 5, region: 'metropole',
+    bio: 'Pinta prédio inteiro do chão à laje; quando o mural fica pronto, o bairro muda de cara.' },
+  porta_bandeira: { name: 'Porta-Bandeira da Escola', short: 'Porta-Bandeira', cls: 'sambista', el: 'lua', rarity: 5, region: 'metropole',
+    bio: 'Gira o pavilhão da escola na avenida sem deixar a bandeira enrolar; a comunidade inteira vem atrás.' },
+  capoeira_lapa: { name: 'Lia da Lapa', short: 'Lia', cls: 'capoeirista', el: 'fogo', rarity: 4, region: 'metropole',
+    bio: 'Joga capoeira debaixo dos arcos de madrugada; é rápida demais para a polícia das assombrações.' },
+  slam: { name: 'Poeta do Slam', short: 'Slam', cls: 'mc', el: 'agua', rarity: 4, region: 'metropole',
+    bio: 'Três minutos de microfone e a praça inteira em silêncio; palavra dele corta mais que faca.' },
+  dudu: { name: 'Grafiteiro Dudu', short: 'Dudu', cls: 'grafiteiro', el: 'fogo', rarity: 3, region: 'metropole',
+    bio: 'Aprendeu com a Nina e já tem o próprio estilo: letras de fogo no muro do viaduto.' },
+  beatbox: { name: 'Beatboxer Léo', short: 'Léo', cls: 'mc', el: 'mata', rarity: 3, region: 'metropole',
+    bio: 'Faz bateria, baixo e scratch só com a boca; a batida dele segura qualquer rima.' },
+  // Pampa
+  lanceiro: { name: 'Lanceiro da Coxilha', short: 'Lanceiro', cls: 'vaqueiro', el: 'fogo', rarity: 5, region: 'pampa',
+    bio: 'Lança comprida e cavalo crioulo; dizem que nunca recuou de uma carga, nem contra o Minuano.' },
+  gaiteiro: { name: 'Gaiteiro da Querência', short: 'Gaiteiro', cls: 'sambista', el: 'agua', rarity: 4, region: 'pampa',
+    bio: 'Abre a gaita no fandango e ninguém consegue ficar parado; nem as assombrações.' },
+  fronteira: { name: 'Benzedeira da Fronteira', short: 'Dona Eulália', cls: 'rezadeira', el: 'lua', rarity: 4, region: 'pampa',
+    bio: 'Benze em português e em espanhol, dos dois lados da fronteira; o mal não sabe para onde fugir.' },
+  chimarreira: { name: 'Dona Zulmira do Chimarrão', short: 'Zulmira', cls: 'rezadeira', el: 'mata', rarity: 3, region: 'pampa',
+    bio: 'A cuia dela passa de mão em mão e cada gole esquenta a alma no frio da coxilha.' },
+  chula: { name: 'Dançador de Chula', short: 'Chula', cls: 'brincante', el: 'sol', rarity: 3, region: 'pampa',
+    bio: 'Sapateia sobre a lança no chão sem encostar nela; o desafio da chula é dele.' },
+  tropeira: { name: 'Tropeira Ana', short: 'Ana', cls: 'mateiro', el: 'lua', rarity: 3, region: 'pampa',
+    bio: 'Guia tropa de mula pelos caminhos da serra e sabe onde cada perigo se esconde.' },
 };
 
 export const STARTER_HEROES = ['ze_gibao', 'toinha', 'benedita'];
@@ -166,7 +223,7 @@ export function regionOf(n) { return REGIONS.find(r => n >= r.from && n <= r.to)
 
 // Até o estágio 30 a curva é a do Sertão; depois cresce mais devagar,
 // calibrada para um time no máximo (nível, refino +20, patuás +12) vencer o estágio 70.
-export let LATE_GROWTH = 10.46; // quanto o estágio 70 é mais forte que o 30 (calibrado por scripts/calibrate.mjs)
+export let LATE_GROWTH = 11.86; // quanto o estágio 70 é mais forte que o 30 (calibrado por scripts/calibrate.mjs)
 export function _setLateGrowthForCalibration(v) { LATE_GROWTH = v; }
 export function stageScale(n) {
   if (n <= 30) return Math.pow(1 + 0.1 * (n - 1), 1.95);
