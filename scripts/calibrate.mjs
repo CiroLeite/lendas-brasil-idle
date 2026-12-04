@@ -33,8 +33,8 @@ function winRate(party, n) {
   return w / SIMS;
 }
 const KEYS = ['peao', 'mc', 'nina', 'raizeira'];
-// Referência do fim de jogo: um time misto e três times recomendados fortes (ver comps.js).
-const ENDGAME = [KEYS, ['lanceiro', 'violeiro', 'arpoador', 'curandeira'], ['muralista', 'nina', 'mc', 'raizeira'], ['ventania', 'capoeira_lapa', 'nina', 'toinha']];
+// Referência do fim de jogo: um time misto de 4★ e três times recomendados do folclore (ver comps.js).
+const ENDGAME = [KEYS, ['ogum', 'xango', 'iansa', 'oxum'], ['curupira', 'caipora', 'oxossi', 'pai_mato'], ['boitata', 'xango', 'guaraci', 'saci']];
 const avgWin = (prof, n) => ENDGAME.reduce((s, k) => s + winRate(team(k, prof), n), 0) / ENDGAME.length;
 const MAX = { level: 40, pr: 5, pl: 12, ref: 20, album: true };
 const MID = { level: 35, pr: 4, pl: 9, ref: 13, album: false };

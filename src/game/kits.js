@@ -1,4 +1,5 @@
 import { EXTRA_KITS } from './kits-extra.js';
+import { FOLK_KITS } from './kits-folclore.js';
 // Kit de cada herói: história, habilidades e build recomendada.
 // As habilidades são DADOS que o simulador de combate (combat.js) executa no servidor.
 //
@@ -211,9 +212,14 @@ export const KITS = {
 
 // Habilidade de classe (s1) e sua descrição já vêm de CLASSES em data.js.
 
-Object.assign(KITS, EXTRA_KITS);
+Object.assign(KITS, EXTRA_KITS, FOLK_KITS);
 
 export const CLASS_INFO = {
+  trapaceiro: 'Trapaceiros são os encantados brincalhões: rápidos, difíceis de acertar, atrasam a vez dos inimigos e bagunçam a luta. Velocidade é tudo para eles.',
+  protetor: 'Protetores da Mata cuidam da floresta e dos bichos. Espalham dano contínuo em todos e aguentam mais pancada que outros atacantes.',
+  aguas: 'Os Encantados das Águas curam a party com a força dos rios e do mar e deixam os inimigos lentos. A cura cresce com o ataque.',
+  fogo: 'Os Encantados do Fogo, do Ouro e do Trovão causam dano em área e quebram a defesa do inimigo mais forte.',
+  guardiao: 'Guardiões ficam na frente, puxam os ataques e deixam a party inteira mais resistente.',
   bruxa: 'Bruxas lançam feitiços em todos os inimigos e deixam todos vulneráveis. Classe rara: só existe em heroínas de edição limitada.',
   vaqueiro: 'Os vaqueiros ficam na frente. Atraem os ataques para si e aguentam muito dano. Toda party precisa de um tanque nas regiões mais difíceis.',
   repentista: 'Os repentistas cantam para a party: aumentam o ataque de todos e enfraquecem a defesa dos inimigos. Precisam ser rápidos.',

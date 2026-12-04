@@ -21,6 +21,16 @@ const GLYPHS = {
   // microfone do MC
   mc: `<rect x="26" y="12" width="12" height="18" rx="6" fill="${INK}"/><path d="M22 26 Q22 38 32 38 Q42 38 42 26" stroke="${INK}" stroke-width="3" fill="none"/><path d="M32 38 V48 M25 49 H39" stroke="${INK}" stroke-width="3.5"/><path d="M28 17 H36 M28 21 H36 M28 25 H36" stroke="${PAPER}" stroke-width="1.3"/>`,
   // lata de spray do grafiteiro
+  // gorro do trapaceiro (gorro do Saci) e redemoinho
+  trapaceiro: `<path d="M20 30 Q30 8 44 22 Q38 24 36 30Z" fill="${INK}"/><path d="M18 40 q14 -6 28 0 M22 46 q10 -4 20 0 M27 51 q5 -2 10 0" stroke="${INK}" stroke-width="2.4" fill="none"/>`,
+  // folha e pegada invertida do protetor da mata
+  protetor: `<path d="M32 12 Q50 24 32 52 Q14 24 32 12Z" fill="${INK}"/><path d="M32 18 V48 M32 28 l-7 -5 M32 36 l7 -5" stroke="${PAPER}" stroke-width="1.8" fill="none"/>`,
+  // ondas das águas
+  aguas: `${[22, 32, 42].map(y => `<path d="M12 ${y} q5 -6 10 0 t10 0 t10 0 t10 0" stroke="${INK}" stroke-width="3" fill="none"/>`).join('')}`,
+  // chama do fogo encantado
+  fogo: `<path d="M32 10 Q44 24 40 36 Q46 32 44 26 Q52 38 44 48 Q38 54 32 54 Q20 54 18 42 Q16 32 26 24 Q24 32 28 34 Q26 20 32 10Z" fill="${INK}"/><path d="M32 34 Q38 42 34 50 Q28 50 28 44 Q28 38 32 34Z" fill="${PAPER}"/>`,
+  // escudo do guardião
+  guardiao: `<path d="M32 10 L50 18 V32 Q50 46 32 54 Q14 46 14 32 V18Z" fill="${INK}"/><path d="M22 26 L32 34 L42 26 M22 36 L32 44 L42 36" stroke="${PAPER}" stroke-width="2.6" fill="none"/>`,
   // chapéu pontudo de bruxa com lua
   bruxa: `<path d="M32 10 L44 38 H20Z" fill="${INK}"/><path d="M12 40 Q32 34 52 40 Q32 46 12 40Z" fill="${INK}"/><path d="M30 24 a4 4 0 1 0 5 5 a3 3 0 1 1 -5 -5Z" fill="${PAPER}"/>`,
   grafiteiro: `<rect x="24" y="22" width="14" height="26" rx="3" fill="${INK}"/><rect x="28" y="16" width="6" height="7" fill="${INK}"/><circle cx="44" cy="15" r="2" fill="${INK}"/><circle cx="48" cy="20" r="1.6" fill="${INK}"/><circle cx="45" cy="24" r="1.3" fill="${INK}"/><path d="M26 32 H36" stroke="${PAPER}" stroke-width="2"/>`,

@@ -282,7 +282,7 @@ test('todo herói tem kit completo, build válida e aparece em um time recomenda
     for (const s of [...Object.values(kit.build.mains), ...kit.build.subs]) assert.ok(STATS[s], `${k}: atributo ${s}`);
     assert.ok(GUIDE.heroes[k].comps.length >= 1, `${k} sem time recomendado`);
   }
-  assert.equal(count[5], 10);
+  assert.equal(count[5], 19);
   assert.equal(HEROES.ravenna.rarity, 5);
   assert.ok(HEROES.ravenna.limited);
   for (const [id, c] of Object.entries(COMPS)) {

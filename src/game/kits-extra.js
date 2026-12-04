@@ -1,6 +1,6 @@
 // Kits dos heróis que chegaram na versão 0.4 (mesmo formato de kits.js).
 export const EXTRA_KITS = {
-  // ================= 5★ =================
+  // ================= Mestres humanos (eram 5★; desde a 0.6 são 4★) =================
   cangaceira: {
     lore: 'Rosa entrou no bando ainda moça, fugida de um casamento arranjado, e saiu dele com fama de melhor atiradora do sertão. Hoje anda sozinha, de chapéu de couro em meia-lua cravejado de estrelas, caçando as assombrações que rondam as fazendas. Quando ela escolhe um alvo, o alvo já está acabado: a pólvora dela queima por dentro.',
     basic: { name: 'Tiro de Bacamarte', desc: 'Um tiro seco no inimigo mais fraco: 100% do ataque.' },

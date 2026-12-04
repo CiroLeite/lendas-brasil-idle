@@ -290,6 +290,35 @@ export function simulate(allies, enemies, seed) {
           }
           hit(u, pickTarget(u), 0.6, ev);
           break;
+        case 'redemoinho': {
+          const t = pickTarget(u);
+          hit(u, t, 1.1, ev);
+          if (t.hp > 0) { addBuff(t, 'slow', 2); ev.buffs.push({ t: t.id, b: 'slow' }); }
+          for (const f of foes) f.gauge = Math.max(0, f.gauge - 150);
+          break;
+        }
+        case 'mata_viva': {
+          for (const f of foes) { addBuff(f, 'dot', 2, effAtk(u) * 0.7); ev.buffs.push({ t: f.id, b: 'dot' }); }
+          hit(u, pickTarget(u), 0.8, ev);
+          break;
+        }
+        case 'mare': {
+          for (const a of allies) heal(u, a, effAtk(u) * 1.1, ev);
+          const t = foes.reduce((a, b) => (a.hp > b.hp ? a : b));
+          addBuff(t, 'slow', 2); ev.buffs.push({ t: t.id, b: 'slow' });
+          break;
+        }
+        case 'clarao': {
+          for (const f of foes) hit(u, f, 0.85, ev);
+          const alive2 = foes.filter(f => f.hp > 0);
+          if (alive2.length) { const t = alive2.reduce((a, b) => (a.hp > b.hp ? a : b)); addBuff(t, 'def_break', 2); ev.buffs.push({ t: t.id, b: 'def_break' }); }
+          break;
+        }
+        case 'guarda':
+          addBuff(u, 'taunt', 2); ev.buffs.push({ t: u.id, b: 'taunt' });
+          for (const a of allies) { addBuff(a, 'def_up', 2); ev.buffs.push({ t: a.id, b: 'def_up' }); }
+          hit(u, pickTarget(u), 0.7, ev);
+          break;
         case 'feitico':
           for (const f of foes) { hit(u, f, 0.9, ev); if (f.hp > 0) { addBuff(f, 'marked', 2); ev.buffs.push({ t: f.id, b: 'marked' }); } }
           break;

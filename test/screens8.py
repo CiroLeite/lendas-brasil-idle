@@ -7,7 +7,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.goto('http://localhost:8787/'); pg.wait_for_selector('.login')
     pg.click('text=Ainda não tem conta? Criar agora')
-    pg.fill('input[name=username]', 'Guia_Teste2'); pg.fill('input[name=password]', 'umaSenhaBoa9')
+    pg.fill('input[name=username]', 'Guia_Teste3'); pg.fill('input[name=password]', 'umaSenhaBoa9')
     pg.click('button[type=submit]'); pg.wait_for_selector('.topbar')
     pg.request.get('http://localhost:8787/__dev/late'); pg.reload(); pg.wait_for_selector('.topbar')
     pg.click('nav.tabs >> text=Heróis'); time.sleep(0.4)

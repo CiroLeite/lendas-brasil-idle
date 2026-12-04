@@ -1,6 +1,48 @@
 // Times recomendados (combos de party). Cada herói aparece em pelo menos um (testado).
 // goal: para que serve. when: em que parte do jogo. why: como o time funciona. swap: trocas possíveis.
 export const COMPS = {
+  guardioes_da_mata: {
+    name: 'Guardiões da Mata', goal: 'Dano contínuo', when: 'Campanha e Serra do Roncador, fim de jogo',
+    heroes: ['curupira', 'caipora', 'oxossi', 'pai_mato'],
+    why: 'Curupira e Caipora queimam todos os inimigos ao mesmo tempo; o Pai do Mato segura a frente e devolve golpes; Oxóssi derruba o mais forte com a Única Flecha. Três de Mata: sinergia Mesma Força.',
+    swap: 'Pai do Mato ↔ Boi Encantado; Oxóssi ↔ Gralha-azul.',
+  },
+  aguas_encantadas: {
+    name: 'Águas Encantadas', goal: 'Controle', when: 'Chefes e masmorras longas',
+    heroes: ['iara', 'iemanja', 'boto_rosa', 'tupa'],
+    why: 'Iara e Tupã atrasam a vez dos inimigos sem parar, o Boto bate rápido e escapa dos golpes e Iemanjá cura tudo. Três de Água: sinergia Mesma Força.',
+    swap: 'Boto ↔ Cuca; Iemanjá ↔ Naiá.',
+  },
+  fogo_encantado: {
+    name: 'Fogo Encantado', goal: 'Farmar (idle)', when: 'Limpar ondas de inimigos no fim de jogo',
+    heroes: ['boitata', 'xango', 'guaraci', 'saci'],
+    why: 'Três Encantados do Fogo batem e queimam em área; o Saci atrasa todos e quebra a defesa para o fogo entrar. Quatro de Fogo: sinergia Mesma Força para todos.',
+    swap: 'Saci ↔ Mãe-do-Ouro (mais dano, menos controle).',
+  },
+  trapaca: {
+    name: 'Hora da Trapaça', goal: 'Velocidade', when: 'Chefe da Semana e lutas contra um inimigo forte',
+    heroes: ['fulozinha', 'jaci_jatere', 'iansa', 'uirapuru'],
+    why: 'Fulozinha, Jaci Jaterê e Iansã atrasam a vez dos inimigos o tempo todo; o Uirapuru acelera e fortalece a party. Os inimigos quase não agem.',
+    swap: 'Jaci Jaterê ↔ Saci; Uirapuru ↔ Porta-Bandeira.',
+  },
+  bruxaria: {
+    name: 'Noite de Bruxaria', goal: 'Controle', when: 'Masmorras e campanha do meio para o fim',
+    heroes: ['cuca', 'matinta', 'naia', 'gralha'],
+    why: 'A Cuca põe os inimigos para dormir, a Matinta marca e quebra defesa, a Gralha-azul queima e cura um pouco e Naiá protege e cura a party.',
+    swap: 'Gralha-azul ↔ Curupira; Naiá ↔ Jaci.',
+  },
+  ouro_e_luz: {
+    name: 'Ouro e Luz', goal: 'Vantagem de elemento', when: 'Contra o Lobisomem, a Loira e inimigos de Lua',
+    heroes: ['mae_ouro', 'oxum', 'boi', 'jaci'],
+    why: 'A Mãe-do-Ouro bate muito em Lua e marca todos; Oxum fortalece e cura; Jaci acelera e cura; o Boi Encantado segura e volta da morte.',
+    swap: 'Jaci ↔ Iemanjá; Boi ↔ Ogum.',
+  },
+  forca_dos_orixas: {
+    name: 'Força dos Orixás', goal: 'Chefes', when: 'Chefes, provas e Serra do Roncador',
+    heroes: ['ogum', 'xango', 'iansa', 'oxum'],
+    why: 'Ogum abre o caminho, provoca e quebra a defesa; Xangô e Iansã batem em área; Oxum cura e aumenta o ataque de todos. Equilíbrio entre defesa, dano e cura.',
+    swap: 'Oxum ↔ Iemanjá; Iansã ↔ Oxóssi.',
+  },
   primeiros_passos: {
     name: 'Primeiros Passos', goal: 'Campanha inicial', when: 'Estágios 1 a 30, com os heróis iniciais',
     heroes: ['ze_gibao', 'toinha', 'benedita', 'raimundo'],
