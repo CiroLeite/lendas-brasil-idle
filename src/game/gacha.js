@@ -8,8 +8,11 @@ export function secureRandom() {
   return a[0] / 4294967296;
 }
 
-function pickHeroOfRarity(rarity, rand) {
+// featured: heróis em destaque (festas). Metade das vezes que sai uma raridade, vem um herói em destaque dela.
+function pickHeroOfRarity(rarity, rand, featured = []) {
   const pool = Object.keys(HEROES).filter(k => HEROES[k].rarity === rarity && !HEROES[k].limited);
+  const hot = featured.filter(k => pool.includes(k));
+  if (hot.length && rand() < 0.5) return hot[Math.floor(rand() * hot.length)];
   return pool[Math.floor(rand() * pool.length)];
 }
 
@@ -17,7 +20,7 @@ function pickHeroOfRarity(rarity, rand) {
  * state: { pity5, novato_pulls, novato_got5 }  (alterado no lugar)
  * banner: 'padrao' | 'novato'
  */
-export function rollMany(state, banner, count, rand = secureRandom) {
+export function rollMany(state, banner, count, rand = secureRandom, featured = []) {
   const results = [];
   for (let i = 0; i < count; i++) {
     state.pity5++;
@@ -54,7 +57,7 @@ export function rollMany(state, banner, count, rand = secureRandom) {
       state.pity5 = 0;
       if (banner === 'novato') state.novato_got5 = 1;
     }
-    results.push({ hero_key: pickHeroOfRarity(rarity, rand), rarity, pity_at: pityAt });
+    results.push({ hero_key: pickHeroOfRarity(rarity, rand, featured), rarity, pity_at: pityAt });
   }
   return results;
 }

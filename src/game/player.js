@@ -1,6 +1,15 @@
 // Regras de progresso do jogador: idle/offline, XP, níveis e atributos finais.
 import { HEROES, STAR_MAX_LEVEL, MAX_STARS, EVOLVE_COST, AWAKEN_MAX, awakenGold, RELEASE_FITAS, heroStarsOf, OFFLINE_CAP_MS, stageInfo, xpToNext, heroStats, CLASSES } from './data.js';
 import { fullStats } from './gear.js';
+import { festaIdleBonus } from './culture.js';
+
+// Ganho do idle por minuto no estágio de farm, já com o bônus das festas ativas na região.
+export function idleRate(player, now) {
+  if (player.stage_max < 1) return { gold: 0, xp: 0, minerio: 0, fitas: 0, festa: 0 };
+  const st = stageInfo(Math.min(player.farm_stage, player.stage_max));
+  const m = 1 + festaIdleBonus(st.region, now);
+  return { gold: Math.round(st.rate.gold * m), xp: Math.round(st.rate.xp * m), minerio: st.rate.minerio, fitas: st.rate.fitas * m, festa: m - 1 };
+}
 
 // Calcula o que a party juntou desde a última coleta (máximo de 12 h).
 export function pendingIdle(player, now) {
@@ -10,13 +19,13 @@ export function pendingIdle(player, now) {
   if (player.stage_max < 1 || minutes < 1) {
     return { minutes: 0, gold: 0, xp: 0, minerio: 0, fitas: 0, elapsed, capped, newLastClaim: player.last_claim };
   }
-  const st = stageInfo(Math.min(player.farm_stage, player.stage_max));
+  const rate = idleRate(player, now);
   return {
     minutes,
-    gold: st.rate.gold * minutes,
-    xp: st.rate.xp * minutes,
-    minerio: Math.floor(st.rate.minerio * minutes),
-    fitas: Math.floor(st.rate.fitas * minutes),
+    gold: rate.gold * minutes,
+    xp: rate.xp * minutes,
+    minerio: Math.floor(rate.minerio * minutes),
+    fitas: Math.floor(rate.fitas * minutes),
     elapsed,
     capped,
     // se passou do limite, o excedente se perde; senão, guarda a fração de minuto

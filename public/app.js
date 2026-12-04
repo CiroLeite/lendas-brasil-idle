@@ -199,6 +199,8 @@ function render() {
   const st = S.state;
   const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
   const main = h('main');
+  // as telas usam `cond ? h(...) : null`; aqui o null/false é ignorado em vez de virar o texto "null"
+  main.append = (...kids) => Element.prototype.append.call(main, ...kids.flat().filter(k => k != null && k !== false));
   ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader, guia: viewGuia, missoes: viewMissoes })[S.tab](main);
   const tip = tutorialTip();
   if (tip) main.prepend(tip);
@@ -328,6 +330,11 @@ function viewBase(main) {
     rt.login.available ? h('section', { class: 'card gift' },
       h('div', { class: 'grow' }, h('h3', {}, `Presente do dia ${rt.login.next} de 7`), h('span', {}, rewardText(rt.login.rewards[rt.login.next - 1]))),
       h('button', { class: 'btn red', onclick: () => claimRoutineBtn('login') }, 'Receber')) : null,
+    ...st.festas.active.map(f => h('section', { class: 'card festa-card' },
+      h('div', { class: 'banner-ribbon' }, `Festa agora: ${f.name}`),
+      h('p', {}, f.desc),
+      h('small', { class: 'muted' }, `Até ${f.to.split('-').reverse().slice(0, 2).join('/')} · heróis em destaque na Invocação: ${f.featured.map(heroName).join(', ')}`))),
+    ...(!st.festas.active.length && st.festas.next ? [h('p', { class: 'muted center' }, `Próxima festa: ${st.festas.next.name}, a partir de ${st.festas.next.from.split('-').reverse().slice(0, 2).join('/')}.`)] : []),
     h('button', { class: `btn block missions-btn ${ready ? 'has' : ''}`, onclick: () => go('missoes') },
       `Missões do dia e da semana${ready ? ` · ${ready} para receber` : ''}`),
     h('section', { class: 'card' },
@@ -341,7 +348,7 @@ function viewBase(main) {
       st.team.leader ? teamInfo(st.team.leader, st.team.synergies) : null,
       h('button', { class: 'btn ghost small', onclick: () => go('herois', { partyEdit: [...st.party] }) }, 'Trocar party')),
     h('section', { class: 'card' },
-      h('div', { class: 'banner-ribbon' }, st.stageMax ? `Farmando no estágio ${Math.min(st.farmStage, st.stageMax)}` : 'Party parada'),
+      h('div', { class: 'banner-ribbon' }, st.stageMax ? `Farmando no estágio ${Math.min(st.farmStage, st.stageMax)}${st.idle.rate.festa ? ` · festa +${Math.round(st.idle.rate.festa * 100)}%` : ''}` : 'Party parada'),
       st.stageMax
         ? h('p', { class: 'muted' }, `A party luta sozinha, mesmo com o jogo fechado. Também acha figurinhas de vez em quando.`)
         : h('p', {}, 'Vença o estágio 1 na aba Lutar para a party começar a farmar sozinha.'),
@@ -384,7 +391,8 @@ function viewCampanha(main) {
     }
     const sec = h('section', { class: 'card region' },
       h('div', { class: 'row spread' }, h('h2', {}, r.name, done ? ' ✓' : ''), h('span', { class: 'macro' }, r.macro)),
-      h('p', { class: 'muted lore' }, G().regions[r.id]));
+      h('p', { class: 'muted lore' }, G().regions[r.id]),
+      h('button', { class: 'btn ghost small', onclick: () => go('guia', { guideView: 'regioes', guideRegion: r.id }) }, 'Cultura, lugares e festas'));
     for (const m of S.catalog.maps.filter(x => x.region === r.id)) {
       sec.append(h('h3', { class: 'map-name' }, m.name), h('p', { class: 'muted lore' }, G().maps[m.id]),
         h('div', { class: 'stage-grid' }, Array.from({ length: m.to - m.from + 1 }, (_, i) => {
@@ -1051,7 +1059,7 @@ function viewAdminLoader(main) {
 function viewGuia(main) {
   const view = S.guideView || 'herois';
   main.append(h('h2', { class: 'title' }, 'Guia do jogo'),
-    segmented([['herois', 'Heróis'], ['times', 'Times'], ['inimigos', 'Inimigos'], ['patuas', 'Patuás'], ['itens', 'Itens']], view, k => { S.guideView = k; S.guideHero = null; render(); }));
+    segmented([['herois', 'Heróis'], ['regioes', 'Regiões'], ['times', 'Times'], ['inimigos', 'Vilões'], ['patuas', 'Patuás'], ['itens', 'Itens']], view, k => { S.guideView = k; S.guideHero = null; render(); }));
   if (view === 'herois') {
     if (S.guideHero) {
       const k = S.guideHero, d = S.catalog.heroes[k];
@@ -1072,6 +1080,27 @@ function viewGuia(main) {
         h('div', { class: 'guide-heroes' }, list.map(([k, d]) => h('button', { class: 'plain guide-hero', onclick: () => { S.guideHero = k; render(); window.scrollTo(0, 0); } },
           token(d.cls, d.el, d.rarity, 56), h('b', {}, d.short), h('small', { class: 'muted' }, S.catalog.classes[d.cls].name), stars(d.rarity))))));
     }
+    return;
+  }
+  if (view === 'regioes') {
+    const rid = S.guideRegion || 'sertao';
+    main.append(h('div', { class: 'chips' }, S.catalog.regions.map(r => h('button', { class: `chip ${r.id === rid ? 'on' : ''}`, onclick: () => { S.guideRegion = r.id; render(); } }, r.name))));
+    const r = S.catalog.regions.find(x => x.id === rid), c = S.catalog.culture[rid];
+    const list = (title, items) => h('div', { class: 'culture-block' }, h('b', {}, title), h('ul', {}, items.map(x => h('li', {}, x))));
+    const heroes = Object.entries(S.catalog.heroes).filter(([, d]) => d.region === rid).sort((a, b) => b[1].rarity - a[1].rarity);
+    main.append(
+      h('section', { class: 'card' }, h('div', { class: 'row spread' }, h('h2', {}, r.name), h('span', { class: 'macro' }, r.macro)),
+        h('small', { class: 'muted' }, c.states), h('p', {}, c.intro), h('p', { class: 'muted lore' }, G().regions[rid])),
+      h('section', { class: 'card' }, h('h3', {}, 'Lugares'), ...c.places.map(pl => h('p', {}, h('b', {}, pl.name, ': '), pl.desc))),
+      h('section', { class: 'card culture' }, list('Festas', c.festas), list('Comidas', c.comidas), list('Música', c.musica),
+        list('Dança', c.danca), list('Artes', c.artes), list('Jeito de falar', c.fala)),
+      h('section', { class: 'card' }, h('h3', {}, 'Heróis desta região'),
+        h('div', { class: 'guide-heroes' }, heroes.map(([k, d]) => h('button', { class: 'plain guide-hero', onclick: () => { S.guideView = 'herois'; S.guideHero = k; render(); window.scrollTo(0, 0); } },
+          token(d.cls, d.el, d.rarity, 52), h('b', {}, d.short), stars(d.rarity))))),
+      h('section', { class: 'card' }, h('h3', {}, 'Festas no calendário do jogo'),
+        h('p', { class: 'muted' }, 'Durante cada festa, o idle rende mais na região dela (as nacionais valem em todas) e alguns heróis ficam em destaque na Invocação.'),
+        ...S.catalog.festas.filter(f => !f.region || f.region === rid).map(f => h('p', {}, h('b', {}, f.name, ' '),
+          h('span', { class: 'tag' }, `${f.dates[0].split('-').reverse().slice(0, 2).join('/')} a ${f.dates[1].split('-').reverse().slice(0, 2).join('/')}`), h('br'), f.desc))));
     return;
   }
   if (view === 'times') {
@@ -1147,6 +1176,11 @@ function viewInvocar(main) {
       })),
       h('button', { class: 'btn block', onclick: () => { S.summon = null; render(); } }, 'OK')));
   }
+  const feat = [...new Set(st.festas.active.flatMap(f => f.featured))];
+  if (feat.length) main.append(h('section', { class: 'card festa-card' },
+    h('div', { class: 'banner-ribbon' }, `Em destaque: ${st.festas.active.map(f => f.name).join(' e ')}`),
+    h('p', {}, 'Durante a festa, metade das vezes que sair uma raridade, vem um destes heróis (se houver da mesma raridade):'),
+    h('div', { class: 'comp-team' }, feat.map(k => { const d = S.catalog.heroes[k]; return h('div', { class: 'comp-hero' }, token(d.cls, d.el, d.rarity, 44), h('small', {}, d.short), stars(d.rarity)); }))));
   if (st.gacha.novatoOpen) {
     const left = st.gacha.novatoLimit - st.gacha.novatoPulls;
     main.append(h('section', { class: 'card summon-banner' },

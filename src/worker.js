@@ -11,7 +11,8 @@ import {
 } from './game/data.js';
 import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
-import { pendingIdle, applyXp, publicHero, heroFull, powerOf, maxLevelOf } from './game/player.js';
+import { pendingIdle, applyXp, publicHero, heroFull, powerOf, maxLevelOf, idleRate } from './game/player.js';
+import { CULTURE, FESTAS, activeFestas, nextFesta, festaFeatured, festaView } from './game/culture.js';
 import { POWER_TABLE } from './game/power-table.js';
 import { GUIDE } from './game/guide.js';
 import { track, routineView, claimRoutine, weekKey } from './game/routine.js';
@@ -310,7 +311,8 @@ function stateView(ctx, user, now) {
     }),
     album: { pasted: album.pasted, total: album.total, complete: album.complete, bonus: album.bonus, pages: album.pages },
     idle: { minutes: idle.minutes, gold: idle.gold, xp: idle.xp, minerio: idle.minerio, fitas: idle.fitas, elapsed: idle.elapsed, capMs: OFFLINE_CAP_MS,
-      rate: p.stage_max ? stageInfo(Math.min(p.farm_stage, p.stage_max)).rate : { gold: 0, xp: 0, minerio: 0, fitas: 0 } },
+      rate: idleRate(p, now) },
+    festas: { active: activeFestas(now).map(festaView), next: festaView(nextFesta(now)) },
     gacha: { pity5: p.pity5, pityMax: PITY_5, novatoPulls: p.novato_pulls, novatoLimit: NOVATO_LIMIT,
       novatoOpen: !p.novato_got5 && p.novato_pulls < NOVATO_LIMIT },
     routine: routineView(p, now, goldPerMin(p)),
@@ -480,6 +482,8 @@ const ROUTES = {
       regions: REGIONS,
       guide: GUIDE,
       power: POWER_TABLE,
+      culture: CULTURE,
+      festas: (y => FESTAS.map(f => ({ id: f.id, name: f.name, region: f.region, desc: f.desc, featured: f.featured, dates: f.when(y) })))(new Date(Date.now() - 3 * 3600000).getUTCFullYear()),
       gacha: { rates: RATES, limited: LIMITED, pity: PITY_5, cost: SUMMON_COST, cost10: SUMMON10_COST, novatoCost: NOVATO_COST, novatoLimit: NOVATO_LIMIT },
       stats: STATS,
       sets: SETS,
@@ -1043,7 +1047,7 @@ const ROUTES = {
     if (user.free) cost = 0;
     if (p.patacas < cost) throw new HttpError(400, 'Patacas insuficientes.');
     const now = Date.now();
-    const results = rollMany(p, banner, count);
+    const results = rollMany(p, banner, count, secureRandom, festaFeatured(now));
     p.patacas -= cost;
     p.total_pulls += count;
     track(p, 'summon', count, now);

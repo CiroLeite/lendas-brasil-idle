@@ -388,3 +388,11 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .tip p { margin: 6px 0 10px; font-size: 14px; line-height: 1.45; }
 .tag.limited, .new.limited { background: #3b1f4a; color: #f3d9ff; border-color: #3b1f4a; }
 .limited-row td { padding-top: 6px; border-top: 1px dashed var(--ink-2); }
+.festa-card { background: #fff1d6; }
+.festa-card p { margin: 6px 0; font-size: 14px; line-height: 1.45; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip { border: 2px solid var(--ink); background: var(--paper); padding: 5px 10px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.chip.on { background: var(--ink); color: var(--ochre); }
+.culture { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.culture-block ul { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.4; }
+.card p br + * { margin-top: 2px; }
