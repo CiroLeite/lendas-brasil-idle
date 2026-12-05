@@ -25,3 +25,35 @@ test('todo inimigo comum e chefe tem sprite', async () => {
     assert.ok(existsSync(`public/sprites/e/${k}.png`), `sem PNG: ${k}`);
   }
 });
+
+test('toda região tem cenário de luta, e os ícones da interface existem, só com cores da paleta', async () => {
+  const { REGIONS } = await import('../src/game/data.js');
+  const { DUNGEONS } = await import('../src/game/gear.js');
+  const { SCENES, buildGround, buildBand } = await import('../scripts/sprites/scenes.mjs');
+  const { ICON_GRIDS, buildIcon } = await import('../scripts/sprites/icons.mjs');
+  const css = readFileSync('public/style.css', 'utf8');
+  for (const r of REGIONS) {
+    assert.ok(SCENES[r.id], `sem cenário: ${r.id}`);
+    assert.ok(existsSync(`public/sprites/bg/${r.id}.png`), `sem PNG do cenário: ${r.id}`);
+    assert.ok(css.includes(`.battle.sc-${r.id} {`), `sem CSS do cenário: ${r.id}`);
+    for (const c of buildGround(r.id).colors()) assert.ok(PALETTE[c], `${r.id}: cor fora da paleta ${c}`);
+    if (SCENES[r.id].band) {
+      assert.ok(existsSync(`public/sprites/bg/faixa-${SCENES[r.id].band}.png`));
+      for (const c of buildBand(SCENES[r.id].band).colors()) assert.ok(PALETTE[c]);
+    }
+  }
+  for (const d of Object.values(DUNGEONS)) assert.ok(SCENES[d.region], `masmorra sem cenário: ${d.name}`);
+  for (const k of ['ouro', 'patacas', 'minerio', 'fitas', 'folego', 'protecao', 'figurinha']) {
+    assert.ok(ICON_GRIDS[k] && existsSync(`public/sprites/i/${k}.png`), `sem ícone: ${k}`);
+    for (const c of buildIcon(k).colors()) assert.ok(PALETTE[c], `${k}: cor fora da paleta ${c}`);
+  }
+});
+
+test('o Chefe da Semana sabe de que região é (para o cenário)', async () => {
+  const { weeklyBoss } = await import('../src/game/events.js');
+  const { REGIONS } = await import('../src/game/data.js');
+  for (let w = 0; w < 8; w++) {
+    const b = weeklyBoss(Date.UTC(2026, 11, 7) + w * 7 * 86400000);
+    assert.ok(REGIONS.some(r => r.id === b.region), `${b.key}: região ${b.region}`);
+  }
+});

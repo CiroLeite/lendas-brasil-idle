@@ -923,7 +923,7 @@ const ROUTES = {
     const now = Date.now();
     const p = freshEvents(ctx.p, now);
     const b = weeklyBoss(now);
-    return json({ key: b.key, name: b.name, el: b.el, lore: BOSS_LORE[b.key] || '', triesLeft: BOSS_TRIES_PER_DAY - p.boss_tries,
+    return json({ key: b.key, name: b.name, el: b.el, region: b.region, lore: BOSS_LORE[b.key] || '', triesLeft: BOSS_TRIES_PER_DAY - p.boss_tries,
       triesPerDay: BOSS_TRIES_PER_DAY, best: p.boss_best, tiers: BOSS_TIERS.map((t, i) => ({ dmg: t.dmg, reward: rewardValue(t.reward, 0), got: i < p.boss_tiers })),
       resets: nextResets(now), unlocked: p.stage_max >= 20 });
   },

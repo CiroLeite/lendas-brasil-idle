@@ -209,8 +209,8 @@ function render() {
   app.replaceChildren(
     h('header', { class: 'topbar' },
       h('div', { class: 'brand' }, 'Brasilenda', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
-      h('span', { class: 'coin gold', title: 'Ouro' }, h('i'), fmt(st.gold)),
-      h('span', { class: 'coin pataca', title: 'Patacas' }, h('i'), fmt(st.patacas))),
+      h('span', { class: 'coin', title: 'Ouro' }, ico('ouro'), fmt(st.gold)),
+      h('span', { class: 'coin', title: 'Patacas' }, ico('patacas'), fmt(st.patacas))),
     main,
     h('nav', { class: 'tabs' }, h('div', { class: 'inner' }, tabs.map(([k, label]) =>
       h('button', { class: S.tab === k ? 'on' : '', onclick: () => go(k) }, h('span', { html: ICONS[k] }), label)))),
@@ -262,6 +262,8 @@ function idleEstimate() {
   return { elapsed, minutes, gold: minutes * st.idle.rate.gold, xp: minutes * st.idle.rate.xp, minerio: Math.floor(minutes * st.idle.rate.minerio) };
 }
 
+// Ícone em pixel art (16×16) de moeda ou recurso.
+const ico = k => h('img', { class: 'pi', src: `/sprites/i/${k}.png`, alt: '' });
 const REWARD_NAMES = { patacas: 'patacas', gold: 'ouro', fitas: 'Fitas', minerio: 'minério', protecao: 'Pedra de Proteção' };
 const rewardText = rw => Object.entries(rw).map(([k, v]) => `${fmt(v)} ${REWARD_NAMES[k] || k}`).join(' · ');
 function claimRoutineBtn(kind, id) {
@@ -475,7 +477,8 @@ function viewDesafios(main) {
         h('p', {}, h('b', {}, 'Primeira vitória: '), rewardText(Object.fromEntries(Object.entries(t.reward).filter(([, v]) => v)))),
         h('button', { class: 'btn red block', onclick: () => act(async () => {
           const r = await api('POST', '/api/tower', { floor: t.floor });
-          await playBattle(r, `${t.name} · patamar ${t.floor}`, r.win ? `Recompensa: ${rewardText(Object.fromEntries(Object.entries(r.reward).filter(([, v]) => v)))}` : null);
+          await playBattle(r, `${t.name} · patamar ${t.floor}`, r.win ? `Recompensa: ${rewardText(Object.fromEntries(Object.entries(r.reward).filter(([, v]) => v)))}` : null,
+            { region: S.catalog.regions[Math.floor((t.floor - 1) / 10) % S.catalog.regions.length].id, mode: 'night' });
           setState(r.state); S.challenge = null; render();
         }) }, `Subir para o patamar ${t.floor}`)],
       h('p', { class: 'muted' }, `A subida recomeça em ${days(t.resetsAt)} (dia 1º de cada mês) e as recompensas podem ser ganhas de novo.`),
@@ -489,7 +492,7 @@ function viewDesafios(main) {
         h('div', { class: 'tiers' }, b.tiers.map(x => h('div', { class: `tier ${x.got ? 'got' : ''}` }, h('b', {}, fmt(x.dmg)), h('small', {}, rewardText(x.reward))))),
         h('button', { class: 'btn red block', disabled: b.triesLeft < 1, onclick: () => act(async () => {
           const r = await api('POST', '/api/boss');
-          await playBattle(r, `Chefe da Semana · ${b.name}`, `Dano causado: ${fmt(r.damage)}${r.tiers.length ? ` · ${r.tiers.length} marco(s) alcançado(s)!` : ''} · ${rewardText(r.paid)}`);
+          await playBattle(r, `Chefe da Semana · ${b.name}`, `Dano causado: ${fmt(r.damage)}${r.tiers.length ? ` · ${r.tiers.length} marco(s) alcançado(s)!` : ''} · ${rewardText(r.paid)}`, { region: b.region, mode: 'night' });
           setState(r.state); S.challenge = null; render();
         }) }, b.triesLeft ? 'Enfrentar' : 'Volte amanhã')],
       h('p', { class: 'muted' }, `Novo chefe e ranking zerado em ${days(b.resets.week)} (segunda-feira).`),
@@ -511,7 +514,7 @@ function rankingCard(rk) {
 function fight(n) {
   act(async () => {
     const r = await api('POST', '/api/fight', { stage: n });
-    await playBattle(r, `Estágio ${n}`);
+    await playBattle(r, `Estágio ${n}`, null, { region: S.catalog.regions.find(g => n >= g.from && n <= g.to)?.id });
     setState(r.state);
     if (r.win && r.rewards.firstClear && n < r.state.maxStage) { S.selStage = n + 1; S.stageInfo = null; }
     render();
@@ -523,7 +526,7 @@ function viewMasmorras(main) {
   const st = S.state;
   const nextMs = st.energyNextMs - (Date.now() - S.fetchedAt);
   main.append(h('section', { class: 'card row spread' },
-    h('div', {}, h('h3', {}, `Fôlego ${st.energy}/${st.energyMax}`),
+    h('div', {}, h('h3', {}, ico('folego'), ` Fôlego ${st.energy}/${st.energyMax}`),
       h('span', { class: 'muted' }, st.energy >= st.energyMax ? 'Cheio.' : `+1 em ${Math.max(0, Math.ceil(nextMs / 60000))} min. Cada luta gasta 6.`)),
     h('div', { class: 'grow' }, bar((st.energy / st.energyMax) * 100, 'xp'))));
   for (const [id, d] of Object.entries(S.catalog.dungeons)) {
@@ -574,7 +577,8 @@ function runDungeon(id, floor, runs) {
   act(async () => {
     const r = await api('POST', '/api/dungeon', { id, floor, runs });
     const wins = r.results.filter(Boolean).length;
-    await playBattle(r, `${S.catalog.dungeons[id].name} · A${floor}`, r.results.length > 1 ? `${wins} de ${r.results.length} vitórias` : null);
+    await playBattle(r, `${S.catalog.dungeons[id].name} · A${floor}`, r.results.length > 1 ? `${wins} de ${r.results.length} vitórias` : null,
+      { region: S.catalog.dungeons[id].region, mode: 'dark' });
     setState(r.state);
     if (r.win && floor === (r.state.dungeonMax[id] || 0) && floor < S.catalog.dungeons[id].floors) S.dungeon.floor = floor + 1;
     render();
@@ -582,13 +586,17 @@ function runDungeon(id, floor, runs) {
 }
 
 // ---------- Batalha (só animação do resultado que veio do servidor) ----------
-function playBattle(r, title, summary) {
+// Cenário da luta: chão da região (dia), noite (Serra e Chefe) ou escuro (masmorras).
+const SCENE_REGIONS = new Set(['sertao', 'cerrado', 'rios', 'metropole', 'pampa']);
+const sceneClass = scene => `battle sc-${SCENE_REGIONS.has(scene?.region) ? scene.region : 'sertao'} ${scene?.mode || 'day'}`;
+
+function playBattle(r, title, summary, scene) {
   return new Promise(resolve => {
     const nodes = {};
     let skip = false;
     const mk = u => {
       const hp = bar(100), g = bar(0, 'g');
-      const el = h('div', { class: `bu ${u.side}` },
+      const el = h('div', { class: `bu ${u.side} elc-${u.el}` },
         h('span', { class: 'token', html: u.side === 'ally' ? heroSvg(u.cls, u.el, S.catalog.heroes[u.key]?.rarity || 3, 58, HERO_SPRITE_KEYS.has(u.key) ? u.key : null) : enemySvg(u.el, u.boss, u.boss ? 76 : 58, espr(u.key)) }),
         h('div', { class: 'nm' }, u.name), hp, u.side === 'ally' ? g : null);
       nodes[u.id] = { el, hp, g, max: u.maxHp };
@@ -600,7 +608,7 @@ function playBattle(r, title, summary) {
     const speedLabel = () => `Velocidade ${S.speed}×`;
     const speedBtn = h('button', { class: 'btn ghost small', onclick: () => { saveSpeed(S.speed === 3 ? 1 : S.speed + 1); speedBtn.textContent = speedLabel(); } }, speedLabel());
     const skipBtn = h('button', { class: 'btn small', onclick: () => { skip = true; } }, 'Pular');
-    const root = h('div', { class: 'battle' },
+    const root = h('div', { class: sceneClass(scene) },
       h('div', { class: 'arena' }, h('div', { class: 'side' }, enemies), caption, h('div', { class: 'side' }, allies)),
       h('div', { class: 'controls' }, speedBtn, skipBtn));
     document.body.append(root);
@@ -616,8 +624,14 @@ function playBattle(r, title, summary) {
     (async () => {
       for (const ev of r.log) {
         const actor = nodes[ev.a];
+        const fx = ev.kind === 'atk' ? 'lunge' : ev.kind === 'skill' ? 'cast' : ev.kind === 'ginga' ? 'ginga' : null;
         if (!skip) {
           actor.el.classList.add('act');
+          if (fx) actor.el.classList.add(fx);
+          if (ev.kind === 'ginga') {
+            const flash = h('div', { class: `flash elc-${r.units.find(u => u.id === ev.a).el}` });
+            root.append(flash); setTimeout(() => flash.remove(), 800);
+          }
           caption.textContent = ev.kind === 'atk' || ev.kind === 'dot' ? '' : `${r.units.find(u => u.id === ev.a).name}: ${ev.name}!`;
         }
         if (ev.dot) { setHp(ev.a, ev.dot.hp); if (!skip) float(ev.a, `-${fmt(ev.dot.dmg)}`, 'dmg'); }
@@ -631,7 +645,7 @@ function playBattle(r, title, summary) {
         for (const x of ev.heals) { setHp(x.t, x.hp); if (!skip) float(x.t, `+${fmt(x.v)}`, 'heal'); }
         if (actor.g) actor.g.firstChild.style.width = `${ev.g}%`;
         await wait(ev.kind === 'atk' ? 520 : 900);
-        actor.el.classList.remove('act');
+        actor.el.classList.remove('act', 'lunge', 'cast', 'ginga');
       }
       caption.textContent = '';
       const rw = r.rewards;
@@ -948,9 +962,9 @@ function viewMochila(main) {
   main.append(
     h('div', { class: 'row spread' }, h('h2', { class: 'title' }, 'Mochila'), h('span', { class: 'muted' }, `${st.items.length}/${st.bagMax} itens`)),
     h('div', { class: 'res-row' },
-      h('span', {}, h('b', {}, fmt(st.minerio)), ' minério'),
-      h('span', {}, h('b', {}, fmt(st.fitas)), ' Fitas'),
-      h('span', {}, h('b', {}, fmt(st.protecao)), ' Pedra de Proteção')),
+      h('span', {}, ico('minerio'), h('b', {}, fmt(st.minerio)), ' minério'),
+      h('span', {}, ico('fitas'), h('b', {}, fmt(st.fitas)), ' Fitas'),
+      h('span', {}, ico('protecao'), h('b', {}, fmt(st.protecao)), ' Pedra de Proteção')),
     segmented([['patua', 'Patuás'], ['equip', 'Ferreiro'], ['album', 'Álbum']], S.bagView, k => { S.bagView = k; S.sellArmed = null; render(); }));
   if (S.bagView === 'album') return viewAlbum(main);
   const items = st.items.filter(i => i.kind === S.bagView)

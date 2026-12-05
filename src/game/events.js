@@ -1,6 +1,6 @@
 // Conteúdo repetível do fim de jogo: a Serra do Roncador (torre sem fim, temporada mensal)
 // e o Chefe da Semana (dano contra um chefe gigante, com ranking).
-import { REGIONS, BOSSES, MOBS, MAX_STAGE, stageScale, mobsOf, scaleMob } from './data.js';
+import { REGIONS, BOSSES, MOBS, MAX_STAGE, stageScale, mobsOf, scaleMob, regionOf } from './data.js';
 import { dayKey, weekKey } from './routine.js';
 
 // ---------- Serra do Roncador ----------
@@ -57,11 +57,11 @@ export const BOSS_TIERS = [
 ];
 
 export function weeklyBoss(now) {
-  const list = Object.values(BOSSES);
-  const b = list[weekKey(now) % list.length];
+  const list = Object.entries(BOSSES);
+  const [stage, b] = list[weekKey(now) % list.length];
   // força fixa (igual para todos, para o ranking ser justo): ataque e defesa de um chefe do estágio 50
   const m = scaleMob(b, stageScale(50) * 0.4);
-  return { key: b.key, name: b.name, el: b.el, enemy: { ...m, hp: BOSS_HP } };
+  return { key: b.key, name: b.name, el: b.el, region: regionOf(Number(stage))?.id || 'sertao', enemy: { ...m, hp: BOSS_HP } };
 }
 
 // Estado do jogador no evento, já renovado para o dia/semana/mês atuais.

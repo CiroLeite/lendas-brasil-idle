@@ -4,6 +4,8 @@ import { sheetPNG, previewPNG } from './engine.mjs';
 import { HERO_SPRITES } from './heroes.mjs';
 import { buildHero, buildEnemy } from './build-lib.mjs';
 import { ENEMY_SPRITES } from './enemies.mjs';
+import { SCENES, buildGround, buildBand } from './scenes.mjs';
+import { ICON_GRIDS, buildIcon } from './icons.mjs';
 
 const all = [];
 mkdirSync('public/sprites/h', { recursive: true });
@@ -21,6 +23,15 @@ for (const [key, def] of Object.entries(ENEMY_SPRITES)) {
   writeFileSync(`public/sprites/e/${key}.png`, sheetPNG(frames));
   foes.push(frames[0]);
 }
+mkdirSync('public/sprites/bg', { recursive: true });
+const bands = new Set();
+for (const [key, def] of Object.entries(SCENES)) {
+  writeFileSync(`public/sprites/bg/${key}.png`, sheetPNG([buildGround(key)]));
+  if (def.band) bands.add(def.band);
+}
+for (const b of bands) writeFileSync(`public/sprites/bg/faixa-${b}.png`, sheetPNG([buildBand(b)]));
+mkdirSync('public/sprites/i', { recursive: true });
+for (const k of Object.keys(ICON_GRIDS)) writeFileSync(`public/sprites/i/${k}.png`, sheetPNG([buildIcon(k)]));
 if (process.argv[3]) writeFileSync(process.argv[3], previewPNG(foes, 5, 6, '#1b1410'));
 writeFileSync('public/sprites/index.js', `// Gerado por scripts/sprites/build.mjs\nexport const HERO_SPRITE_KEYS = new Set(${JSON.stringify(Object.keys(HERO_SPRITES))});\nexport const ENEMY_SPRITE_KEYS = new Set(${JSON.stringify(Object.keys(ENEMY_SPRITES))});\n`);
 if (process.argv[2]) writeFileSync(process.argv[2], previewPNG(all, 5, 5));
