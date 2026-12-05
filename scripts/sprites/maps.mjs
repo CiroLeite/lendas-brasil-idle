@@ -217,12 +217,13 @@ export function buildMap(id) {
     }
     for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const v = p.get(x, y); if (v) c.set(x0 + x, y0 + y, d.night ? darken(v) : v); }
   };
+  const chimneys = [], lamps = [];
   for (const [name, count, ymin = -2, ymax = MAP_H + 2] of d.props) {
     const p = mprop(name);
     for (let i = 0; i < count; i++) {
       for (let t = 0; t < 120; t++) {
         const x = Math.floor(R() * (MAP_W - p.w + 4)) - 2, y = ymin + Math.floor(R() * Math.max(1, ymax - ymin - p.h));
-        if (fits(p, x, y)) { stampProp(p, x, y); break; }
+        if (fits(p, x, y)) { stampProp(p, x, y); if (CHIMNEY.has(name)) chimneys.push([x, y, p.w]); break; }
       }
     }
   }
@@ -240,8 +241,33 @@ export function buildMap(id) {
       }
       for (let yy = 0; yy < lamp.h; yy++) for (let xx = 0; xx < lamp.w; xx++) { const v = lamp.get(xx, yy); if (v) c.set(x + xx, y + yy, v); }
       for (let yy = 0; yy < lamp.h; yy++) for (let xx = 0; xx < lamp.w; xx++) mark(x + xx, y + yy);
+      lamps.push([x, y, lamp.w, lamp.h]);
       placed++;
     }
   }
-  return c;
+  return animate(c, chimneys, lamps, d.night);
+}
+
+const CHIMNEY = new Set(['casinha', 'palafita', 'estancia', 'barraco']);
+
+// Segundo quadro: a água brilha em outro lugar, os lampiões tremem e sai fumaça das casas.
+function animate(a, chimneys, lamps, night) {
+  const b = a.clone();
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    const v = a.get(x, y);
+    if (v === 'agua0') b.set(x, y, 'agua1');
+    else if (v === 'agua1' && (x * 3 + y * 7 + 13) % 29 === 0) b.set(x, y, 'agua0');
+  }
+  for (const [x0, y0, w, h] of lamps) for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    const v = a.get(x, y);
+    if (v === 'sol0') b.set(x, y, 'fogo0'); else if (v === 'fogo0') b.set(x, y, 'sol0');
+  }
+  const smoke = night ? ['ink3', 'ink4'] : ['ink1', 'ink2'];
+  for (const [x0, y0, w] of chimneys) {
+    const cx = x0 + w - 4;
+    for (const [c, dx, dy, k] of [[a, 0, -2, 0], [a, 1, -3, 1], [a, -1, -5, 1], [b, 1, -2, 1], [b, 0, -4, 0], [b, 2, -6, 1], [b, 1, -7, 1]]) {
+      c.set(cx + dx, y0 + dy, smoke[k]);
+    }
+  }
+  return [a, b];
 }

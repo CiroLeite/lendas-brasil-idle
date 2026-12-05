@@ -1,8 +1,8 @@
 // Cliente do jogo: só mostra o que o servidor manda e envia pedidos.
 // Nenhuma regra de jogo (chance, dano, recompensa) é decidida aqui.
-import { heroSvg, enemySvg, patuaSvg, equipSvg, stickerSvg, ICONS } from './art.js';
+import { heroSvg, enemySvg, patuaSvg, equipSvg, stickerSvg } from './art.js';
 import { qrSvg } from './qr.js';
-import { HERO_SPRITE_KEYS, ENEMY_SPRITE_KEYS, MAP_SIZE, MAP_NODES } from './sprites/index.js';
+import { HERO_SPRITE_KEYS, ENEMY_SPRITE_KEYS, MAP_SIZE, MAP_NODES, BR_SIZE, BR_CENTERS } from './sprites/index.js';
 const espr = k => (k && ENEMY_SPRITE_KEYS.has(k) ? k : null);
 
 const S = {
@@ -217,7 +217,7 @@ function render() {
       h('span', { class: 'coin', title: 'Patacas' }, ico('patacas'), fmt(st.patacas))),
     main,
     h('nav', { class: 'tabs' }, h('div', { class: 'inner' }, tabs.map(([k, label]) =>
-      h('button', { class: S.tab === k ? 'on' : '', onclick: () => go(k) }, h('span', { html: ICONS[k] }), label)))),
+      h('button', { class: S.tab === k ? 'on' : '', onclick: () => go(k) }, h('img', { class: 'tab-ico', src: `/sprites/i/tab-${k}.png`, alt: '' }), label)))),
   );
 }
 
@@ -378,6 +378,7 @@ function viewBase(main) {
         h('button', { class: 'btn ghost small', onclick: () => { S.showTactics = !S.showTactics; render(); } }, S.showTactics ? 'Fechar táticas' : 'Táticas'))),
     S.showTactics ? tacticsCard() : null,
     h('section', { class: 'card' },
+      st.stageMax ? farmScene() : null,
       h('div', { class: 'banner-ribbon' }, st.stageMax ? `Farmando no estágio ${Math.min(st.farmStage, st.stageMax)}${st.idle.rate.festa ? ` · festa +${Math.round(st.idle.rate.festa * 100)}%` : ''}` : 'Party parada'),
       st.stageMax
         ? h('p', { class: 'muted' }, `A party luta sozinha, mesmo com o jogo fechado. Também acha figurinhas de vez em quando.`)
@@ -414,11 +415,12 @@ function viewCampanha(main) {
   main.append(h('div', { class: 'row layout-toggle' }, h('span', { class: 'muted grow' }, 'Ver a campanha em'),
     h('div', { class: 'chips' }, [['mapa', 'Mapa'], ['lista', 'Lista']].map(([k, label]) =>
       h('button', { class: `chip ${S.campLayout === k ? 'on' : ''}`, onclick: () => { saveLayout(k); render(); } }, label)))));
+  main.append(brasilMap());
   for (const r of S.catalog.regions) {
     const open = st.stageMax + 1 >= r.from && (!r.expansion || st.ascended);
     const done = st.stageMax >= r.to;
     if (!open && r.expansion) {
-      main.append(h('section', { class: 'card region locked-region expansion' },
+      main.append(h('section', { class: 'card region locked-region expansion', id: `reg-${r.id}` },
         h('div', { class: 'row spread' }, h('h2', {}, r.name), h('span', { class: 'macro' }, `Expansão · ${r.macro}`)),
         h('p', { class: 'muted lore' }, G().regions[r.id]),
         h('p', {}, h('b', {}, 'Abre com um herói ascendido (7★). '),
@@ -427,12 +429,12 @@ function viewCampanha(main) {
       continue;
     }
     if (!open) {
-      main.append(h('section', { class: 'card region locked-region' },
+      main.append(h('section', { class: 'card region locked-region', id: `reg-${r.id}` },
         h('div', { class: 'row spread' }, h('h2', {}, r.name), h('span', { class: 'macro' }, r.macro)),
         h('p', { class: 'muted' }, `Abre ao vencer o estágio ${r.from - 1}. Poder recomendado: ${fmtK(S.catalog.power.stages[r.from])} a ${fmtK(S.catalog.power.stages[r.to])}.`)));
       continue;
     }
-    const sec = h('section', { class: 'card region' },
+    const sec = h('section', { class: 'card region', id: `reg-${r.id}` },
       h('div', { class: 'row spread' }, h('h2', {}, r.name, done ? ' ✓' : ''), h('span', { class: 'macro' }, r.expansion ? `Expansão · ${r.macro}` : r.macro)),
       h('p', { class: 'muted lore' }, G().regions[r.id]),
       h('button', { class: 'btn ghost small', onclick: () => go('guia', { guideView: 'regioes', guideRegion: r.id }) }, 'Cultura, lugares e festas'));
@@ -450,6 +452,53 @@ function viewCampanha(main) {
     }
     main.append(sec);
   }
+}
+
+// Mapa do Brasil (sprites/brasil): cada região acende quando abre; tocar leva até ela na campanha.
+function brasilMap() {
+  const st = S.state, N = BR_SIZE;
+  const isOpen = r => st.stageMax + 1 >= r.from && (!r.expansion || st.ascended);
+  const farmRegion = S.catalog.regions.find(r => st.farmStage >= r.from && st.farmStage <= r.to);
+  const wrap = h('div', { class: 'brasil-map' }, h('img', { class: 'br-layer', src: '/sprites/brasil/base.png', alt: 'Mapa do Brasil' }));
+  const place = (el, [x, y]) => { el.style.left = `${(x / N) * 100}%`; el.style.top = `${(y / N) * 100}%`; return el; };
+  for (const r of S.catalog.regions) {
+    const open = isOpen(r), done = st.stageMax >= r.to;
+    if (open) wrap.append(h('img', { class: 'br-layer over', src: `/sprites/brasil/${r.id}.png`, alt: '' }));
+    if (!BR_CENTERS[r.id]) continue;
+    wrap.append(place(h('button', { class: `br-label ${open ? '' : 'lock'} ${done ? 'done' : ''} ${r.expansion ? 'exp' : ''}`,
+      onclick: () => document.getElementById(`reg-${r.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+      r.name.split(' ')[0], done ? ' ✓' : open ? '' : ' 🔒'), BR_CENTERS[r.id]));
+  }
+  const leader = st.party?.[0];
+  if (farmRegion && st.stageMax && leader && HERO_SPRITE_KEYS.has(leader) && BR_CENTERS[farmRegion.id]) {
+    const [x, y] = BR_CENTERS[farmRegion.id];
+    wrap.append(place(h('span', { class: 'party-mark small', title: 'Sua party está aqui' }, h('img', { src: `/sprites/h/${leader}.png`, alt: '' })), [x, y - 6]));
+  }
+  return h('section', { class: 'card brasil-card' },
+    h('div', { class: 'row spread' }, h('h2', {}, 'Mapa do Brasil'), h('span', { class: 'muted' }, `Estágio ${Math.min(st.stageMax + 1, st.maxStage)} de ${st.maxStage}`)),
+    wrap,
+    h('p', { class: 'muted' }, 'Cada região acende quando abre. Toque numa região para ir até ela.'));
+}
+
+// Cena da Base: a party em pixel art no trecho do mapa onde ela farma, batendo num inimigo da região.
+function farmScene() {
+  const st = S.state;
+  const n = Math.min(st.farmStage, st.stageMax);
+  const m = S.catalog.maps.find(x => n >= x.from && n <= x.to);
+  if (!m || !MAP_NODES[m.id]) return null;
+  const [x, y] = MAP_NODES[m.id][n - m.from];
+  const Z = 3;
+  const bg = h('div', { class: 'fs-map' }, h('img', { src: `/sprites/map/${m.id}.png`, alt: '' }));
+  bg.style.left = `calc(50% - ${x * Z}px)`;
+  bg.style.top = `calc(50% - ${y * Z}px)`;
+  const heroes = st.party.filter(k => HERO_SPRITE_KEYS.has(k));
+  const mobs = Object.entries(G().mobs).filter(([k, mob]) => mob.region === m.region && ENEMY_SPRITE_KEYS.has(k)).map(([k]) => k);
+  const foe = mobs.length ? mobs[n % mobs.length] : null;
+  const sprite = (src, cls) => h('span', { class: `fs-sprite ${cls}` }, h('img', { src, alt: '' }));
+  return h('div', { class: 'farm-scene' }, bg,
+    h('div', { class: 'fs-party' }, heroes.map((k, i) => sprite(`/sprites/h/${k}.png`, `hero h${i}`))),
+    foe ? sprite(`/sprites/e/${foe}.png`, 'foe') : null,
+    h('span', { class: 'fs-float' }, '+ouro'));
 }
 
 // Mapa em pixel art (sprites/map) com os estágios por cima, na trilha. Posições vêm de MAP_NODES.

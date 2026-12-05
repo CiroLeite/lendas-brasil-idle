@@ -105,6 +105,82 @@ export const ICON_GRIDS = {
   ],
 };
 
+// Ícones da barra de baixo (abas).
+Object.assign(ICON_GRIDS, {
+  'tab-base': [
+    '......QQ......',
+    '....QQRRQQ....',
+    '..QQRRRRRRQQ..',
+    'QQRRRRRRRRRRQQ',
+    '.QQQQQQQQQQQQ.',
+    '..bbbbbbbbbb..',
+    '..bccbbbbddb..',
+    '..bccbbbbddb..',
+    '..bbbbbbbddb..',
+    '..bbbbbbbddb..',
+    '..bbbbbbbddb..',
+    'MMMMMMMMMMMMMM',
+  ],
+  'tab-campanha': [
+    '.aaaaaaaaaaaa.',
+    'abbbbbbbbbbbba',
+    'abbUbbbbbbbbba',
+    'abbbUbbbbRbRba',
+    'abbbbUbbbbRbba',
+    'abbbbbUUbRbRba',
+    'abbbbbbbUbbbba',
+    'abMMbbbbbUbbba',
+    'abMMMbbbbbUbba',
+    'abbMbbbbbbbUba',
+    'abbbbbbBBbbbba',
+    'abbbbbBBBBbbba',
+    'abbbbbbbbbbbba',
+    '.aaaaaaaaaaaa.',
+  ],
+  'tab-herois': [
+    '.....UUUU.....',
+    '...UUTSTUU....',
+    '..UTTTTTTTU...',
+    'UUUUUUUUUUUUUU',
+    '.UdddddddddU..',
+    '...pppppppp...',
+    '...pEppppEp...',
+    '...pppppppp...',
+    '....pprrpp....',
+    '.....pppp.....',
+    '..RRRRRRRRRR..',
+    '.RRRRRRRRRRRR.',
+    '.RRRQRRRRQRRR.',
+  ],
+  'tab-mochila': [
+    '...dd....dd...',
+    '..d..d..d..d..',
+    '..d...dd...d..',
+    '.UUUUUUUUUUUU.',
+    'UTTTTTTTTTTTTU',
+    'UTTRRRRRRRRTTU',
+    'UTTTTTSSTTTTTU',
+    'UTTTTTSSTTTTTU',
+    'UTTTTTTTTTTTTU',
+    'UTTTTTTTTTTTTU',
+    'UUUUUUUUUUUUUU',
+  ],
+  'tab-invocar': [
+    '......S.......',
+    '......S.......',
+    '.....SaS......',
+    '..X..SaS..X...',
+    '....SSaSS.....',
+    'SSSSaaaaaSSSSS',
+    '....SSaSS.....',
+    '..X..SaS..X...',
+    '.....SaS......',
+    '......S.......',
+    '......S.......',
+    '..K.......K...',
+  ],
+});
+
 export function buildIcon(key) {
-  return new Canvas(16, 16).stamp(ICON_GRIDS[key], 1, 1, L).outline();
+  return new Canvas(16, 16).stamp(ICON_GRIDS[key], 1, 1, { ...L, p: 'pele1', E: 'ink6', r: 'pele1s' }).outline();
 }

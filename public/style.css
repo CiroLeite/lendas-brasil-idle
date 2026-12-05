@@ -515,3 +515,43 @@ nav.tabs button.on { color: var(--gold); text-shadow: 0 0 8px rgba(242,196,106,.
 .mnode.lock { background: #2a2338; }
 .mnode.boss { border-color: var(--red); }
 .macro { color: var(--ink); }
+
+/* ---------- Animação dos sprites: folha de 2 quadros lado a lado; a imagem tem 2× a largura do quadro ---------- */
+@keyframes frames2 { to { transform: translateX(-100%); } }
+.map-img { width: 200%; max-width: none; animation: frames2 1.4s steps(2) infinite; }
+.party-mark img { width: 200%; height: 100%; animation: frames2 1s steps(2) infinite; }
+.party-mark.small { width: 30px; height: 30px; margin: -30px 0 0 -15px; z-index: 3; filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)); }
+
+/* ---------- Barra de baixo com ícones em pixel art ---------- */
+nav.tabs .tab-ico { width: 28px; height: 28px; image-rendering: pixelated; filter: grayscale(.7) brightness(.75); transition: filter .15s, transform .15s; }
+nav.tabs button.on .tab-ico { filter: drop-shadow(0 0 6px rgba(242,196,106,.55)); transform: translateY(-2px) scale(1.08); }
+
+/* ---------- Mapa do Brasil ---------- */
+.brasil-map { position: relative; line-height: 0; border: 3px solid #8a6430; box-shadow: 0 0 0 2px var(--void), 0 6px 14px rgba(0,0,0,.5); border-radius: 2px; overflow: hidden; margin: 4px 0 8px; }
+.br-layer { width: 100%; image-rendering: pixelated; display: block; }
+.br-layer.over { position: absolute; inset: 0; animation: br-in .6s ease-out; }
+@keyframes br-in { from { opacity: 0; } }
+.br-label { position: absolute; transform: translate(-50%, -50%); line-height: 1; padding: 4px 7px; border: 2px solid var(--void);
+  background: linear-gradient(#f4d79b, #d6a965); color: #2b1a0c; font-family: var(--serif); font-weight: 700; font-size: 12.5px;
+  border-radius: 3px; box-shadow: 0 2px 0 rgba(0,0,0,.6); white-space: nowrap; z-index: 2; }
+.br-label.lock { background: #2a2338; color: var(--ink-2); border-color: #8a6430; font-size: 11px; }
+.br-label.done { background: linear-gradient(#3a3150, #211c2c); color: var(--gold); border-color: #8a6430; }
+.br-label.exp { font-size: 10.5px; }
+
+/* ---------- Cena da Base: a party farmando ---------- */
+.farm-scene { position: relative; height: 156px; overflow: hidden; margin: 0 0 10px; border: 3px solid #8a6430;
+  box-shadow: 0 0 0 2px var(--void), inset 0 -30px 30px -20px rgba(0,0,0,.6); border-radius: 2px; background: #000; }
+.fs-map { position: absolute; width: 768px; height: 528px; overflow: hidden; }
+.fs-map img { width: 100%; height: 100%; image-rendering: pixelated; animation: frames2 1.4s steps(2) infinite; }
+.fs-party { position: absolute; left: calc(50% - 150px); bottom: 26px; display: flex; gap: 0; }
+.fs-sprite { position: relative; display: inline-block; width: 64px; height: 64px; overflow: hidden; filter: drop-shadow(0 2px 0 rgba(0,0,0,.45)); }
+.fs-sprite img { width: 200%; height: 100%; image-rendering: pixelated; animation: frames2 1s steps(2) infinite; }
+.fs-sprite.hero { margin-right: -14px; animation: fs-atk 2.4s infinite; }
+.fs-sprite.h1 { animation-delay: .6s; margin-top: 10px; } .fs-sprite.h2 { animation-delay: 1.2s; } .fs-sprite.h3 { animation-delay: 1.8s; margin-top: 10px; }
+.fs-sprite.foe { position: absolute; left: calc(50% + 62px); bottom: 30px; width: 76px; height: 76px; animation: fs-hit .6s infinite; }
+@keyframes fs-atk { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(22px) translateY(-4px); } 88% { transform: translateX(10px); } }
+@keyframes fs-hit { 0%, 60%, 100% { transform: translateX(0); filter: drop-shadow(0 2px 0 rgba(0,0,0,.45)); } 70% { transform: translateX(5px); filter: brightness(2) drop-shadow(0 2px 0 rgba(0,0,0,.45)); } 80% { transform: translateX(-3px); } }
+.fs-float { position: absolute; left: calc(50% + 86px); bottom: 104px; color: var(--gold); font-weight: 900; font-size: 15px; text-shadow: 0 2px 0 var(--void); animation: fs-float 1.2s infinite; }
+@keyframes fs-float { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
+.fs-map { filter: brightness(.78) saturate(.85); }
+.farm-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 65%, transparent 45%, rgba(0,0,0,.5)); }

@@ -67,6 +67,6 @@ test('todo mapa da campanha tem pintura e as posições dos 10 estágios dentro 
     const nodes = MAP_NODES[m.id];
     assert.equal(nodes.length, m.to - m.from + 1);
     for (const [x, y] of nodes) assert.ok(x > 8 && x < MAP_SIZE[0] - 8 && y > 8 && y < MAP_SIZE[1] - 8);
-    for (const c of buildMap(m.id).colors()) assert.ok(PALETTE[c], `${m.name}: cor fora da paleta ${c}`);
+    for (const c of buildMap(m.id)[1].colors()) assert.ok(PALETTE[c], `${m.name}: cor fora da paleta ${c}`);
   }
 });
