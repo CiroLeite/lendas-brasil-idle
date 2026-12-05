@@ -2,7 +2,7 @@
 // Nenhuma regra de jogo (chance, dano, recompensa) é decidida aqui.
 import { heroSvg, enemySvg, patuaSvg, equipSvg, stickerSvg, ICONS } from './art.js';
 import { qrSvg } from './qr.js';
-import { HERO_SPRITE_KEYS, ENEMY_SPRITE_KEYS } from './sprites/index.js';
+import { HERO_SPRITE_KEYS, ENEMY_SPRITE_KEYS, MAP_SIZE, MAP_NODES } from './sprites/index.js';
 const espr = k => (k && ENEMY_SPRITE_KEYS.has(k) ? k : null);
 
 const S = {
@@ -19,6 +19,9 @@ const S = {
 function loadSpeed() {
   try { const v = Number(localStorage.getItem('battleSpeed')); return [1, 2, 3].includes(v) ? v : 1; } catch { return 1; }
 }
+// Campanha em mapa (padrão) ou em lista; lembrado neste navegador.
+function loadLayout() { try { return localStorage.getItem('campLayout') === 'lista' ? 'lista' : 'mapa'; } catch { return 'mapa'; } }
+function saveLayout(v) { S.campLayout = v; try { localStorage.setItem('campLayout', v); } catch { /* só nesta sessão */ } }
 function saveSpeed(v) {
   S.speed = v;
   try { localStorage.setItem('battleSpeed', String(v)); } catch { /* sem armazenamento: vale só nesta sessão */ }
@@ -407,6 +410,10 @@ function viewCampanha(main) {
   if (S.campView === 'masmorras') return viewMasmorras(main);
   if (S.campView === 'desafios') return viewDesafios(main);
   const st = S.state;
+  S.campLayout = S.campLayout || loadLayout();
+  main.append(h('div', { class: 'row layout-toggle' }, h('span', { class: 'muted grow' }, 'Ver a campanha em'),
+    h('div', { class: 'chips' }, [['mapa', 'Mapa'], ['lista', 'Lista']].map(([k, label]) =>
+      h('button', { class: `chip ${S.campLayout === k ? 'on' : ''}`, onclick: () => { saveLayout(k); render(); } }, label)))));
   for (const r of S.catalog.regions) {
     const open = st.stageMax + 1 >= r.from && (!r.expansion || st.ascended);
     const done = st.stageMax >= r.to;
@@ -431,7 +438,7 @@ function viewCampanha(main) {
       h('button', { class: 'btn ghost small', onclick: () => go('guia', { guideView: 'regioes', guideRegion: r.id }) }, 'Cultura, lugares e festas'));
     for (const m of S.catalog.maps.filter(x => x.region === r.id)) {
       sec.append(h('h3', { class: 'map-name' }, m.name), h('p', { class: 'muted lore' }, G().maps[m.id]),
-        h('div', { class: 'stage-grid' }, Array.from({ length: m.to - m.from + 1 }, (_, i) => {
+        S.campLayout !== 'lista' && MAP_NODES[m.id] ? stageMap(m) : h('div', { class: 'stage-grid' }, Array.from({ length: m.to - m.from + 1 }, (_, i) => {
           const n = m.from + i;
           const rec = S.catalog.power.stages[n];
           const cls = ['stage', n % 10 === 0 && 'boss', n <= st.stageMax && 'done', n === st.stageMax + 1 && 'next',
@@ -443,6 +450,27 @@ function viewCampanha(main) {
     }
     main.append(sec);
   }
+}
+
+// Mapa em pixel art (sprites/map) com os estágios por cima, na trilha. Posições vêm de MAP_NODES.
+function stageMap(m) {
+  const st = S.state, [W, H] = MAP_SIZE;
+  const wrap = h('div', { class: 'stage-map' }, h('img', { class: 'map-img', src: `/sprites/map/${m.id}.png`, alt: `Mapa ${m.name}`, draggable: 'false' }));
+  const place = (el, x, y) => { el.style.left = `${(x / W) * 100}%`; el.style.top = `${(y / H) * 100}%`; return el; };
+  MAP_NODES[m.id].forEach(([x, y], i) => {
+    const n = m.from + i;
+    if (n > m.to) return;
+    const rec = S.catalog.power.stages[n];
+    const cls = ['mnode', n % 10 === 0 && 'boss', n <= st.stageMax && 'done', n === st.stageMax + 1 && 'next',
+      n > st.stageMax + 1 && 'lock', n === S.selStage && 'sel', byPower(rec).cls].filter(Boolean).join(' ');
+    wrap.append(place(h('button', { class: cls, disabled: n > st.stageMax + 1, onclick: () => openStage(n), 'aria-label': `Estágio ${n}, poder recomendado ${rec}` },
+      h('b', {}, n), n === st.stageMax + 1 ? h('small', {}, fmtK(rec)) : null), x, y));
+    const leader = st.party?.[0];
+    if (n === st.farmStage && st.stageMax && leader && HERO_SPRITE_KEYS.has(leader)) {
+      wrap.append(place(h('span', { class: 'party-mark', title: 'Sua party farma aqui' }, h('img', { src: `/sprites/h/${leader}.png`, alt: '' })), x, y));
+    }
+  });
+  return wrap;
 }
 
 function stagePanel() {

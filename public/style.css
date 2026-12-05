@@ -434,3 +434,23 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .filter-row > * { flex: 1; min-width: 0; }
 .filter-count { margin: 2px 4px 10px; }
 .hero-card[hidden] { display: none; }
+
+/* ---------- Mapas da campanha (pixel art em sprites/map, gerados por scripts/sprites/maps.mjs) ---------- */
+.layout-toggle { align-items: center; margin: 2px 0 10px; font-size: 13px; }
+.stage-map { position: relative; margin: 4px 0 10px; border: 2.5px solid var(--ink); border-radius: 8px; overflow: hidden; line-height: 0; box-shadow: 3px 3px 0 var(--ink); }
+.map-img { display: block; width: 100%; height: auto; image-rendering: pixelated; user-select: none; }
+.mnode { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; padding: 0; border-radius: 50%;
+  border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  font-family: var(--serif); font-size: 14px; box-shadow: 2px 2px 0 rgba(27,20,16,.65); z-index: 1; }
+.mnode b { font-weight: 900; }
+.mnode small { font-family: var(--sans); font-size: 8px; font-weight: 800; }
+.mnode.done { background: var(--ink); color: var(--paper); }
+.mnode.next { background: var(--ochre); animation: pulse 1.6s infinite; z-index: 2; }
+.mnode.boss { width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid var(--red); font-size: 16px; }
+.mnode.lock { background: var(--paper-2); opacity: .7; }
+.mnode.lock b { opacity: .6; }
+.mnode.sel { outline: 3px solid var(--red); outline-offset: 2px; z-index: 3; }
+.party-mark { position: absolute; width: 40px; height: 40px; margin: -54px 0 0 -2px; overflow: hidden; pointer-events: none; z-index: 2; }
+.party-mark img { width: 80px; height: 40px; image-rendering: pixelated; animation: mapframes 1s steps(2) infinite; }
+@keyframes mapframes { to { transform: translateX(-80px); } }

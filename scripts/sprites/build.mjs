@@ -6,6 +6,7 @@ import { buildHero, buildEnemy } from './build-lib.mjs';
 import { ENEMY_SPRITES } from './enemies.mjs';
 import { SCENES, buildGround, buildBand } from './scenes.mjs';
 import { ICON_GRIDS, buildIcon } from './icons.mjs';
+import { MAP_DEFS, MAP_W, MAP_H, buildMap, mapNodes } from './maps.mjs';
 
 const all = [];
 mkdirSync('public/sprites/h', { recursive: true });
@@ -32,7 +33,13 @@ for (const [key, def] of Object.entries(SCENES)) {
 for (const b of bands) writeFileSync(`public/sprites/bg/faixa-${b}.png`, sheetPNG([buildBand(b)]));
 mkdirSync('public/sprites/i', { recursive: true });
 for (const k of Object.keys(ICON_GRIDS)) writeFileSync(`public/sprites/i/${k}.png`, sheetPNG([buildIcon(k)]));
+mkdirSync('public/sprites/map', { recursive: true });
+const nodes = {};
+for (const id of Object.keys(MAP_DEFS)) {
+  writeFileSync(`public/sprites/map/${id}.png`, sheetPNG([buildMap(Number(id))]));
+  nodes[id] = mapNodes(Number(id));
+}
 if (process.argv[3]) writeFileSync(process.argv[3], previewPNG(foes, 5, 6, '#1b1410'));
-writeFileSync('public/sprites/index.js', `// Gerado por scripts/sprites/build.mjs\nexport const HERO_SPRITE_KEYS = new Set(${JSON.stringify(Object.keys(HERO_SPRITES))});\nexport const ENEMY_SPRITE_KEYS = new Set(${JSON.stringify(Object.keys(ENEMY_SPRITES))});\n`);
+writeFileSync('public/sprites/index.js', `// Gerado por scripts/sprites/build.mjs\nexport const HERO_SPRITE_KEYS = new Set(${JSON.stringify(Object.keys(HERO_SPRITES))});\nexport const ENEMY_SPRITE_KEYS = new Set(${JSON.stringify(Object.keys(ENEMY_SPRITES))});\nexport const MAP_SIZE = [${MAP_W}, ${MAP_H}];\nexport const MAP_NODES = ${JSON.stringify(nodes)};\n`);
 if (process.argv[2]) writeFileSync(process.argv[2], previewPNG(all, 5, 5));
 console.log(`${all.length} sprites`);

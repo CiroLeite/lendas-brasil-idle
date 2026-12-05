@@ -11,7 +11,7 @@ export const L = {
 };
 
 // Enfeites do chão (o contorno é posto pelo motor).
-const P = {
+export const P = {
   mandacaru: [
     '...M......',
     '..MGM.....',
@@ -51,7 +51,7 @@ const P = {
   caranda: ['M.M.M.M', '.MGMGM.', 'MGGMGGM', '..MeM..', '...e...', '...e...', '...e...', '...d...', '...e...', '..eee..'],
 };
 
-function rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32; }
+export function rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32; }
 
 // Ruído suave que se repete nas bordas (para o chão não ter emenda).
 function noise(w, h, cells, rand) {
@@ -65,14 +65,14 @@ function noise(w, h, cells, rand) {
   };
 }
 
-function prop(name) {
+export function prop(name) {
   const rows = P[name];
   const c = new Canvas(rows[0].length + 2, rows.length + 2).stamp(rows, 1, 1, L);
   return c.outline();
 }
 
 // Cola um enfeite dando a volta nas bordas, com sombrinha embaixo.
-function place(dst, src, x0, y0, shadow = true) {
+export function place(dst, src, x0, y0, shadow = true) {
   if (shadow) {
     const cx = x0 + Math.floor(src.w / 2), cy = y0 + src.h - 1, rx = Math.max(2, Math.floor(src.w / 2) - 1);
     for (let x = cx - rx; x <= cx + rx; x++) { const xx = ((x % dst.w) + dst.w) % dst.w, yy = cy % dst.h; const u = dst.get(xx, yy); if (u) dst.set(xx, yy, OUTLINE[u]); }
@@ -129,8 +129,8 @@ export const SCENES = {
   },
 };
 
-export function buildGround(key) {
-  const def = SCENES[key], W = 128, H = 128, R = rng(def.seed);
+// Só o chão (sem enfeites), em qualquer tamanho. Usa o gerador R que receber.
+export function paintGround(def, W, H, R) {
   const c = new Canvas(W, H);
   if (def.custom) def.custom(c);
   else {
@@ -141,11 +141,17 @@ export function buildGround(key) {
       if (R() < 0.035) c.set(x, y, def.speck[R() < 0.5 ? 0 : 1]);
     }
     // rachaduras da terra seca
-    if (def.crack) for (let k = 0; k < 14; k++) {
+    if (def.crack) for (let k = 0; k < Math.round(14 * W * H / 16384); k++) {
       let x = Math.floor(R() * W), y = Math.floor(R() * H);
       for (let s = 0; s < 10; s++) { c.set(x % W, y % H, def.crack); x += R() < 0.5 ? 1 : 0; y += R() < 0.6 ? 1 : 0; }
     }
   }
+  return c;
+}
+
+export function buildGround(key) {
+  const def = SCENES[key], W = 128, H = 128, R = rng(def.seed);
+  const c = paintGround(def, W, H, R);
   const taken = [];
   for (const [name, count] of def.props) for (let i = 0; i < count; i++) {
     const p = prop(name);

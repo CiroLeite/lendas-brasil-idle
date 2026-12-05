@@ -57,3 +57,16 @@ test('o Chefe da Semana sabe de que região é (para o cenário)', async () => {
     assert.ok(REGIONS.some(r => r.id === b.region), `${b.key}: região ${b.region}`);
   }
 });
+
+test('todo mapa da campanha tem pintura e as posições dos 10 estágios dentro da imagem', async () => {
+  const { MAPS } = await import('../src/game/data.js');
+  const { MAP_NODES, MAP_SIZE } = await import('../public/sprites/index.js');
+  const { buildMap } = await import('../scripts/sprites/maps.mjs');
+  for (const m of MAPS) {
+    assert.ok(existsSync(`public/sprites/map/${m.id}.png`), `sem mapa: ${m.name}`);
+    const nodes = MAP_NODES[m.id];
+    assert.equal(nodes.length, m.to - m.from + 1);
+    for (const [x, y] of nodes) assert.ok(x > 8 && x < MAP_SIZE[0] - 8 && y > 8 && y < MAP_SIZE[1] - 8);
+    for (const c of buildMap(m.id).colors()) assert.ok(PALETTE[c], `${m.name}: cor fora da paleta ${c}`);
+  }
+});
