@@ -10,7 +10,7 @@ const MAX_SESSIONS = 10; // aparelhos logados ao mesmo tempo por conta
 export const COOKIE = '__Host-sid';
 // Pausa TEMPORÁRIA da verificação em 2 etapas do ADM, a pedido do dono (sem o celular em 04/12/2026).
 // Volta sozinha no fim do prazo. Para voltar antes, ponha 0 aqui e publique.
-export const MFA_PAUSED_UNTIL = Date.parse('2026-12-08T03:00:00Z'); // segunda, 08/12, 00h de Brasília
+export const MFA_PAUSED_UNTIL = 0; // pausa de 04/12 encerrada pelo dono em 05/12/2026
 export const MFA_PAUSE_USER = 'cirok4'; // só a conta do dono
 export const mfaPaused = (now = Date.now()) => now < MFA_PAUSED_UNTIL;
 export const MFA_TTL_MS = 12 * 60 * 60 * 1000; // ADM confirma o código a cada 12 h

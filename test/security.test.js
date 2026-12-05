@@ -166,3 +166,23 @@ test('migração 0013 dá todos os heróis à conta do dono e a mais ninguém', 
   assert.equal(n('cirok4'), Object.keys(HEROES).length);
   assert.ok(n('qualquer') < 10);
 });
+
+test('pausa das 2 etapas está desligada e a migração 0014 otimiza só a conta do dono', async () => {
+  const { mfaPaused } = await import('../src/auth.js');
+  assert.equal(mfaPaused(), false);
+  const { readFileSync } = await import('node:fs');
+  const env = { DB: createDb() };
+  const dono = client(env);
+  await dono('POST', '/api/register', { username: 'cirok4', password: 'umaSenhaBoa9' });
+  await client(env, '4.4.4.4')('POST', '/api/register', { username: 'alguem', password: 'umaSenhaBoa9' });
+  env.DB.raw.exec(readFileSync('migrations/0013_owner_all_heroes.sql', 'utf8'));
+  env.DB.raw.exec(readFileSync('migrations/0014_owner_optimize.sql', 'utf8'));
+  env.DB.raw.exec('UPDATE users SET is_admin = 1 WHERE username = \'cirok4\'');
+  assert.equal((await dono('GET', '/api/admin/players')).status, 403, 'ADM volta a precisar do código');
+  const st = (await dono('GET', '/api/state')).body;
+  assert.equal(st.party[0], 'ravenna');
+  assert.ok(st.heroes.every(h => h.level === 45 && h.stars === 6 && h.awaken === 5));
+  assert.equal(st.items.filter(i => i.hero === st.party[0]).length, 9);
+  const outro = env.DB.raw.prepare("SELECT COUNT(*) AS n FROM items i JOIN users u ON u.id = i.user_id WHERE u.username = 'alguem'").get().n;
+  assert.equal(outro, 0);
+});

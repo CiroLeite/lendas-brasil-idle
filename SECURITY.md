@@ -66,6 +66,6 @@ corrida no cadastro, força bruta, CSRF, cabeçalhos, sair de todos os aparelhos
 vetor oficial da RFC 6238) e entrega do painel só para ADM.
 
 ## Pausa temporária das 2 etapas (04/12/2026)
-A pedido do dono (sem o celular), a conta **cirok4** entra no Painel ADM sem o código até **08/12/2026 00h (Brasília)**.
+A pedido do dono (sem o celular), a conta **cirok4** entrou no Painel ADM sem o código de 04/12 a 05/12/2026; **encerrada em 05/12** a pedido dele (`MFA_PAUSED_UNTIL = 0`).
 A pausa vale só para essa conta, acaba sozinha no prazo (`MFA_PAUSED_UNTIL` em `src/auth.js`) e é coberta por teste.
 Para encerrar antes: pôr `0` em `MFA_PAUSED_UNTIL` e publicar.
