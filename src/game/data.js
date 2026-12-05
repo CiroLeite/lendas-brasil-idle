@@ -58,12 +58,14 @@ export const CLASSES = {
 export const LIMITED = { ravenna: { rate: 0.00001, active: true } };
 
 // Atributos e nível máximo dependem das estrelas atuais (a raridade natural é a estrela inicial).
-export const STAR_MULT = { 3: 1.0, 4: 1.15, 5: 1.32, 6: 1.5 };
-export const STAR_MAX_LEVEL = { 3: 30, 4: 35, 5: 40, 6: 45 };
-export const MAX_STARS = 6;
+export const STAR_MULT = { 3: 1.0, 4: 1.15, 5: 1.32, 6: 1.5, 7: 1.7 };
+export const STAR_MAX_LEVEL = { 3: 30, 4: 35, 5: 40, 6: 45, 7: 50 };
+export const MAX_STARS = 7;
+// 7★ é a Ascensão: só depois de vencer a campanha original (estágio 70). Herói ascendido abre as expansões.
+export const ASCEND_STARS = 7, ASCEND_NEED_STAGE = 70;
 export const RARITY_MAX_LEVEL = { 3: 30, 4: 35, 5: 40 };
 // Evoluir de N para N+1 estrelas: herói no nível máximo + Fitas + ouro.
-export const EVOLVE_COST = { 3: { fitas: 60, gold: 100000 }, 4: { fitas: 200, gold: 600000 }, 5: { fitas: 600, gold: 3000000 } };
+export const EVOLVE_COST = { 3: { fitas: 60, gold: 100000 }, 4: { fitas: 200, gold: 600000 }, 5: { fitas: 600, gold: 3000000 }, 6: { fitas: 1500, gold: 15000000 } };
 // Raridade natural ainda conta depois de evoluir: +8% de atributos por estrela natural acima de 3.
 export const NATURAL_BONUS = 0.08;
 // Despertar: gasta 1 cópia do mesmo herói + ouro. 5 níveis.
@@ -121,6 +123,8 @@ export const HEROES = {
     bio: 'Leva a bandeira dos Santos Reis de casa em casa; onde a folia canta, ninguém fica para trás.' },
   violeiro: { name: 'Violeiro Encantado', short: 'Violeiro', cls: 'repentista', el: 'agua', rarity: 4, region: 'cerrado',
     bio: 'Aprendeu a viola caipira à meia-noite, numa encruzilhada; o que ele toca, a mata obedece.' },
+  berranteiro: { name: 'Berranteiro da Comitiva', short: 'Berranteiro', cls: 'repentista', el: 'sol', rarity: 4, region: 'cerrado',
+    bio: 'Vai na frente da comitiva tocando o berrante: um toque para seguir, outro para parar, outro para atravessar o rio. A boiada inteira obedece.' },
   pantaneiro: { name: 'Boiadeiro Pantaneiro', short: 'Boiadeiro', cls: 'vaqueiro', el: 'agua', rarity: 4, region: 'cerrado',
     bio: 'Atravessa a boiada pelo alagado com o berrante na mão; água pela cintura não assusta ele.' },
   garimpeiro: { name: 'Bastião Garimpeiro', short: 'Bastião', cls: 'capoeirista', el: 'sol', rarity: 4, region: 'cerrado',
@@ -249,6 +253,8 @@ export const REGIONS = [
   { id: 'rios',      name: 'Rios e Várzeas',     macro: 'Norte',        from: 41, to: 50 },
   { id: 'metropole', name: 'Metrópole',          macro: 'Sudeste',      from: 51, to: 60 },
   { id: 'pampa',     name: 'Pampa',              macro: 'Sul',          from: 61, to: 70 },
+  // Expansões: abrem com um herói ascendido (7★). home = região de cultura e de heróis.
+  { id: 'pantanal',  name: 'Pantanal',           macro: 'Centro-Oeste', from: 71, to: 80, expansion: true, home: 'cerrado' },
 ];
 
 export const MAPS = [
@@ -259,6 +265,7 @@ export const MAPS = [
   { id: 5, region: 'rios',      name: 'Rio e Igapó',          from: 41, to: 50 },
   { id: 6, region: 'metropole', name: 'Centro e Quebrada',    from: 51, to: 60 },
   { id: 7, region: 'pampa',     name: 'Coxilhas do Pampa',    from: 61, to: 70 },
+  { id: 8, region: 'pantanal',  name: 'Corixos do Pantanal',  from: 71, to: 80 },
 ];
 
 export const MOBS = {
@@ -297,6 +304,11 @@ export const MOBS = {
   touro:     { name: 'Touro Xucro',       el: 'fogo', hp: 820, atk: 62, def: 58, spd: 82,  region: 'pampa' },
   minuano:   { name: 'Vento Minuano',     el: 'agua', hp: 540, atk: 64, def: 38, spd: 118, region: 'pampa' },
   aho_aho:   { name: 'Ahó-Ahó',           el: 'mata', hp: 760, atk: 64, def: 50, spd: 90,  region: 'pampa' },
+  // Pantanal (expansão)
+  sucuri:    { name: 'Sucuri',            el: 'agua', hp: 820, atk: 64, def: 52, spd: 86,  region: 'pantanal' },
+  queixada:  { name: 'Bando de Queixadas', el: 'mata', hp: 600, atk: 68, def: 40, spd: 110, region: 'pantanal' },
+  jacare_pantanal: { name: 'Jacaré-do-Pantanal', el: 'agua', hp: 720, atk: 62, def: 54, spd: 88, region: 'pantanal' },
+  piranha_vermelha: { name: 'Piranha-vermelha', el: 'fogo', hp: 440, atk: 74, def: 26, spd: 124, region: 'pantanal' },
 };
 
 // guardian: true = guardiã da natureza ou encantada; a luta é uma "prova", não uma caçada.
@@ -308,8 +320,9 @@ export const BOSSES = {
   50: { key: 'cobra_grande',   name: 'Cobra Grande',   el: 'agua', hp: 5000, atk: 115, def: 85, spd: 100, boss: true, guardian: true },
   60: { key: 'loira',          name: 'Loira do Banheiro', el: 'lua', hp: 4600, atk: 125, def: 75, spd: 120, boss: true },
   70: { key: 'teiniagua',      name: 'Teiniaguá',      el: 'fogo', hp: 5000, atk: 125, def: 80, spd: 115, boss: true, guardian: true },
+  80: { key: 'minhocao_pari',  name: 'Minhocão do Pari', el: 'agua', hp: 5600, atk: 120, def: 90, spd: 95, boss: true },
 };
-export const MAX_STAGE = 70;
+export const MAX_STAGE = 80;
 
 export function regionOf(n) { return REGIONS.find(r => n >= r.from && n <= r.to); }
 
@@ -317,9 +330,19 @@ export function regionOf(n) { return REGIONS.find(r => n >= r.from && n <= r.to)
 // calibrada para um time no máximo (nível, refino +20, patuás +12) vencer o estágio 70.
 export let LATE_GROWTH = 14.83; // quanto o estágio 70 é mais forte que o 30 (calibrado por scripts/calibrate.mjs)
 export function _setLateGrowthForCalibration(v) { LATE_GROWTH = v; }
-export function stageScale(n) {
+// Expansões (depois do 70): cada 10 estágios ficam EXP_GROWTH vezes mais fortes,
+// calibrado para um time ascendido (7★, nível 50) vencer o estágio 80 (scripts/calibrate.mjs).
+export let EXP_GROWTH = 1.563;
+export function _setExpGrowthForCalibration(v) { EXP_GROWTH = v; }
+// Curva original sem o limite do 70 (a Serra do Roncador continua nela, para não mudar a temporada).
+export function lateScale(n) {
   if (n <= 30) return Math.pow(1 + 0.1 * (n - 1), 1.95);
   return Math.pow(1 + 0.1 * 29, 1.95) * Math.pow(LATE_GROWTH, (n - 30) / 40);
+}
+export function stageScale(n) {
+  if (n <= 30) return Math.pow(1 + 0.1 * (n - 1), 1.95);
+  const late = Math.pow(1 + 0.1 * 29, 1.95) * Math.pow(LATE_GROWTH, (Math.min(n, 70) - 30) / 40);
+  return n <= 70 ? late : late * Math.pow(EXP_GROWTH, (n - 70) / 10);
 }
 
 export function mobsOf(region) { return Object.keys(MOBS).filter(k => MOBS[k].region === region); }

@@ -36,6 +36,11 @@ createServer(async (req, res) => {
       INSERT INTO stickers (user_id, sticker_key, count) VALUES (1, 'cascavel', 2), (1, 'calango', 1), (1, 'cabra_cabriola', 1);`);
     res.writeHead(200); res.end('ok'); return;
   }
+  if (req.url === '/__dev/asc') {
+    env.DB.raw.exec(`UPDATE players SET stage_max = 70, farm_stage = 70, gold = 90000000, fitas = 5000, minerio = 500;
+      UPDATE heroes SET level = 45, stars = 6, awaken = 3;`);
+    res.writeHead(200); res.end('ok'); return;
+  }
   if (req.url === '/__dev/late') {
     env.DB.raw.exec(`UPDATE players SET stage_max = 52, farm_stage = 52, gold = 900000, minerio = 500;
       UPDATE heroes SET level = 30;

@@ -106,6 +106,7 @@ Object.assign(HERO_SPRITES, {
   caboclo: H('humano', 'escuro', ['sol0', 'fogo0'], 'lua1', 'lua2', 'ink0', 'ink1', ['cabeleira', 'lantejoula', 'lanca', 'fitasLanca']),
   folia: H('vestido', 'escuro', branco, 'ink0', 'ink1', 'fogo1', 'fogo2', [P('bandeira', { f: 'fogo1' })]),
   violeiro: H('humano', 'claro', castanho, 'agua1', 'agua2', 'ink3', 'ink4', ['chapeuPalha', 'viola']),
+  berranteiro: H('humano', 'medio', castanho, 'sol1', 'sol2', 'ink4', 'ink5', [P('chapeuCouro', { a: 'ink3', b: 'ink4' }), 'berrante', 'cinto']),
   pantaneiro: H('largo', 'medio', castanho, 'sol2', 'ink4', 'agua2', 'mar', [P('chapeuCouro', { a: 'ink3', b: 'ink4' })]),
   garimpeiro: H('humano', 'medio', castanho, 'sol1', 'sol2', 'ink3', 'ink4', ['chapeuPalha', 'facao']),
   lurdinha: H('vestido', 'claro', ['sol2', 'ink4'], 'fogo0', 'fogo1', 'agua1', 'agua2', ['chapeuPalha', 'viola']),

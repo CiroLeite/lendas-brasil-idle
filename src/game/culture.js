@@ -37,6 +37,23 @@ export const CULTURE = {
     artes: ['Capim dourado do Jalapão', 'Máscaras das Cavalhadas', 'Viola de cocho (MT)'],
     fala: ['"Uai"', '"Trem" para qualquer coisa', '"Ocê"', '"Nó!"'],
   },
+  pantanal: {
+    states: 'Mato Grosso e Mato Grosso do Sul',
+    intro: 'Metade do ano é cheia e metade é seca. Na cheia, as fazendas viram ilhas e a boiada atravessa a água guiada pelo berrante; na seca, os bichos se juntam nas baías e o Pantanal mostra a maior concentração de fauna das Américas.',
+    places: [
+      { name: 'Estrada Parque Transpantaneira (MT)', desc: 'Estrada de terra com mais de cem pontes de madeira, onde se vê jacaré, capivara e tuiuiú da janela.' },
+      { name: 'Porto Jofre (MT)', desc: 'Na beira do rio Cuiabá, um dos lugares do mundo onde mais se vê onça-pintada.' },
+      { name: 'Corumbá (MS)', desc: 'Cidade na barranca do rio Paraguai, porta de entrada do Pantanal sul e do Carnaval pantaneiro.' },
+      { name: 'Bonito (MS)', desc: 'Rios de água tão transparente que parecem aquário, grutas e o Abismo Anhumas.' },
+      { name: 'Cuiabá (MT)', desc: 'Capital quente onde nasceram o siriri, o cururu e a lenda do Minhocão do Pari.' },
+    ],
+    festas: ['Festa de São Benedito (Cuiabá, julho)', 'Banho de São João (Corumbá, 23 e 24 de junho)', 'Festival América do Sul (Corumbá)', 'Comitivas e queima do alho nas fazendas'],
+    comidas: ['Arroz carreteiro', 'Pacu assado', 'Caldo de piranha', 'Maria-isabel', 'Furrundu', 'Tereré gelado'],
+    musica: ['Toque do berrante', 'Viola de cocho', 'Cururu', 'Chamamé', 'Polca paraguaia'],
+    danca: ['Siriri', 'Cururu', 'Chamamé'],
+    artes: ['Viola de cocho, entalhada num tronco só', 'Couro trançado das comitivas', 'Cerâmica do povo Kadiwéu'],
+    fala: ['"Tchá por Deus!" (espanto cuiabano)', '"Ixi"', '"Pô-pô-pô!"', '"Ocê" e "uai" da comitiva'],
+  },
   rios: {
     states: 'Amazonas, Pará, Acre, Rondônia, Roraima, Amapá e o norte do Tocantins',
     intro: 'A floresta e os rios que parecem mar. A vida segue a cheia e a vazante, o barco é o ônibus e as lendas indígenas e caboclas estão em cada curva do rio.',

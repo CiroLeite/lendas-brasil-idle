@@ -181,6 +181,12 @@ export const STICKERS = {
   minuano:        { name: 'Vento Minuano', el: 'agua', region: 'pampa', bonus: { atk_pct: 10 } },
   aho_aho:        { name: 'Ahó-Ahó', el: 'mata', region: 'pampa', bonus: { hp_pct: 11 } },
   teiniagua:      { name: 'Teiniaguá', el: 'fogo', region: 'pampa', bonus: { atk_pct: 12, cdmg: 15 }, boss: true },
+  // Pantanal (expansão)
+  sucuri:         { name: 'Sucuri', el: 'agua', region: 'pantanal', bonus: { hp_pct: 13 } },
+  queixada:       { name: 'Bando de Queixadas', el: 'mata', region: 'pantanal', bonus: { atk_pct: 11 } },
+  jacare_pantanal:{ name: 'Jacaré-do-Pantanal', el: 'agua', region: 'pantanal', bonus: { def_pct: 13 } },
+  piranha_vermelha:{ name: 'Piranha-vermelha', el: 'fogo', region: 'pantanal', bonus: { crit: 7 } },
+  minhocao_pari:  { name: 'Minhocão do Pari', el: 'agua', region: 'pantanal', bonus: { hp_pct: 16, def_pct: 10 }, boss: true },
 };
 for (const s of Object.values(STICKERS)) s.region = s.region || 'sertao';
 

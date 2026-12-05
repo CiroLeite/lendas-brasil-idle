@@ -163,7 +163,9 @@ test('migração 0013 dá todos os heróis à conta do dono e a mais ninguém', 
   await client(env, '3.3.3.3')('POST', '/api/register', { username: 'qualquer', password: 'umaSenhaBoa9' });
   env.DB.raw.exec(readFileSync('migrations/0013_owner_all_heroes.sql', 'utf8'));
   const n = u => env.DB.raw.prepare('SELECT COUNT(*) AS n FROM heroes h JOIN users x ON x.id = h.user_id WHERE x.username = ?').get(u).n;
-  assert.equal(n('cirok4'), Object.keys(HEROES).length);
+  assert.equal(n('cirok4'), 66, 'os 66 heróis que existiam em 04/12');
+  env.DB.raw.exec(readFileSync('migrations/0016_owner_berranteiro.sql', 'utf8'));
+  assert.equal(n('cirok4'), Object.keys(HEROES).length, 'a 0016 completa com o Berranteiro (expansão do Pantanal)');
   assert.ok(n('qualquer') < 10);
 });
 

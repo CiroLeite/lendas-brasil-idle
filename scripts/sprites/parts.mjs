@@ -259,6 +259,7 @@ export const PROPS = {
   facao: { x: 23, y: 14, rows: g('w', 'ww', 'ww', 'ww', '.ww', '..k', '..k'), legend: { w: 'ink1', k: 'ink4' } },
   pandeiro: { x: 21, y: 15, rows: g('.ooo.', 'oKkKo', 'ok.ko', 'oKkKo', '.ooo.'), legend: { o: 'sol2', k: 'ink0', K: 'ink2' } },
   bone: { x: 11, y: 5, rows: g('..CCCCCC', '.CCCCCCCC', 'CCCCCCCCCCccc'), legend: { C: 'ink6', c: 'ink5' } },
+  berrante: { x: 19, y: 10, rows: g('......ab', '.....ab.', '...aab..', '.aabb...', 'abb.....', 'ab......'), legend: { a: 'ink1', b: 'ink3' } },
   microfone: { x: 21, y: 12, rows: g('oo', 'oo', '.k', '.k', '.k', '.k', '.k'), legend: { o: 'ink3', k: 'ink5' } },
   lata: { x: 22, y: 15, rows: g('.n', 'www', 'wcw', 'www', 'www'), legend: { w: 'fogo1', c: 'ink0', n: 'ink2' } },
   chapeuCangaco: { x: 8, y: 3, rows: g(

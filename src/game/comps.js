@@ -85,6 +85,12 @@ export const COMPS = {
     why: 'O Boiadeiro provoca e dá defesa para todos, a Dona Eulália cura e limpa efeitos negativos, o Gaiteiro acelera e cura um pouco, e o Bastião termina os inimigos já feridos.',
     swap: 'Bastião ↔ Lia da Lapa.',
   },
+  comitiva: {
+    name: 'Comitiva Pantaneira', goal: 'Velocidade', when: 'Expansão do Pantanal e lutas longas',
+    heroes: ['berranteiro', 'pantaneiro', 'arpoador', 'curandeira'],
+    why: 'O Berranteiro adianta a vez de todos e começa a luta com ataque extra, o Boiadeiro segura a frente, o Arpoador derruba o inimigo mais forte e a Curandeira segura a party nas lutas longas.',
+    swap: 'Curandeira ↔ Benzedeira da Fronteira; Arpoador ↔ Rosa Cangaceira.',
+  },
   lua_cheia: {
     name: 'Roda de Lua Cheia', goal: 'Dano crítico', when: 'Campanha do meio para o fim',
     heroes: ['ventania', 'capoeira_lapa', 'nina', 'toinha'],

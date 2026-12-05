@@ -1,6 +1,11 @@
 // Conteúdo repetível do fim de jogo: a Serra do Roncador (torre sem fim, temporada mensal)
 // e o Chefe da Semana (dano contra um chefe gigante, com ranking).
-import { REGIONS, BOSSES, MOBS, MAX_STAGE, stageScale, mobsOf, scaleMob, regionOf } from './data.js';
+import { REGIONS, BOSSES, MOBS, stageScale, lateScale, mobsOf, scaleMob, regionOf } from './data.js';
+
+// A Serra usa só as 5 regiões e os 7 chefes do jogo base, na curva original (não muda com as expansões).
+const TOWER_REGIONS = REGIONS.filter(r => !r.expansion);
+const TOWER_BOSSES = Object.entries(BOSSES).filter(([n]) => Number(n) <= 70).map(([, b]) => b);
+const BASE_STAGES = 70;
 import { dayKey, weekKey } from './routine.js';
 
 // ---------- Serra do Roncador ----------
@@ -14,12 +19,11 @@ export const towerEq = f => TOWER.startEq + f;
 
 export function towerEnemies(f) {
   const eq = towerEq(f);
-  const s = stageScale(eq);
-  const region = REGIONS[Math.floor((f - 1) / 10) % REGIONS.length];
+  const s = lateScale(eq);
+  const region = TOWER_REGIONS[Math.floor((f - 1) / 10) % TOWER_REGIONS.length];
   const pool = mobsOf(region.id);
   if (f % 10 === 0) {
-    const bosses = Object.values(BOSSES);
-    const b = bosses[(f / 10 - 1) % bosses.length];
+    const b = TOWER_BOSSES[(f / 10 - 1) % TOWER_BOSSES.length];
     return [scaleMob(b, s * 0.45), ...pool.slice(0, 2).map(k => scaleMob({ ...MOBS[k], key: k }, s * 0.7))];
   }
   return [0, 1, 2, 3].map(i => {
@@ -40,8 +44,8 @@ export function towerReward(f, goldPerMin) {
 // Poder recomendado aproximado: usa a tabela da campanha e estende a curva depois do estágio 70.
 export function towerRecPower(f, table) {
   const eq = towerEq(f);
-  if (eq < MAX_STAGE) return table[eq];
-  return Math.round(table[MAX_STAGE - 1] * stageScale(eq) / stageScale(MAX_STAGE - 1) / 10) * 10;
+  if (eq < BASE_STAGES) return table[eq];
+  return Math.round(table[BASE_STAGES - 1] * lateScale(eq) / lateScale(BASE_STAGES - 1) / 10) * 10;
 }
 
 // ---------- Chefe da Semana ----------
@@ -57,7 +61,7 @@ export const BOSS_TIERS = [
 ];
 
 export function weeklyBoss(now) {
-  const list = Object.entries(BOSSES);
+  const list = Object.entries(BOSSES).filter(([n]) => Number(n) <= BASE_STAGES); // rodízio fixo: expansões não mudam o chefe da semana
   const [stage, b] = list[weekKey(now) % list.length];
   // força fixa (igual para todos, para o ranking ser justo): ataque e defesa de um chefe do estágio 50
   const m = scaleMob(b, stageScale(50) * 0.4);

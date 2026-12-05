@@ -7,7 +7,7 @@ import {
 import {
   HEROES, CLASSES, ELEMENTS, MAPS, MAX_STAGE, RATES, PITY_5, NOVATO_LIMIT, NOVATO_COST, SUMMON_COST, SUMMON10_COST,
   STARTING_PATACAS, STARTER_HEROES, OFFLINE_CAP_MS, REGIONS, stageInfo, dungeonEnemies,
-  STAR_MAX_LEVEL, MAX_STARS, LIMITED, EVOLVE_COST, AWAKEN_MAX, awakenGold, RELEASE_FITAS, heroStarsOf,
+  STAR_MAX_LEVEL, MAX_STARS, ASCEND_STARS, ASCEND_NEED_STAGE, regionOf, LIMITED, EVOLVE_COST, AWAKEN_MAX, awakenGold, RELEASE_FITAS, heroStarsOf,
 } from './game/data.js';
 import { simulate, buildParty, buildEnemies } from './game/combat.js';
 import { rollMany, secureRandom } from './game/gacha.js';
@@ -290,6 +290,8 @@ function publicItem(it) {
     refine: it.level < MAX_REFINE ? { target, chance: refineChance(target), cost: refineCost(target), loss: target > 10 ? refineLoss(target) : 0 } : null };
 }
 
+const hasAscended = ctx => ctx.heroes.some(h => heroStarsOf(h) >= ASCEND_STARS);
+
 function stateView(ctx, user, now) {
   const { p, heroes, items, stickers } = ctx;
   const idle = pendingIdle(p, now);
@@ -300,7 +302,7 @@ function stateView(ctx, user, now) {
     now,
     gold: p.gold, patacas: p.patacas, minerio: p.minerio, protecao: p.protecao, fitas: p.fitas,
     energy: en.energy, energyMax: ENERGY_MAX, energyNextMs: en.energy >= ENERGY_MAX ? 0 : ENERGY_REGEN_MS - (now - en.energy_at),
-    stageMax: p.stage_max, farmStage: p.farm_stage, maxStage: MAX_STAGE,
+    stageMax: p.stage_max, farmStage: p.farm_stage, maxStage: MAX_STAGE, ascended: hasAscended(ctx), ascendNeedStage: ASCEND_NEED_STAGE,
     dungeonMax: p.dungeon_max,
     party: p.party, power: partyPower(ctx), team: teamView(p.party), tutorial: p.tutorial,
     tactics: { target: p.tactics.target || 'fraco', ginga: p.tactics.ginga || 'logo', back: p.tactics.back || [] },
@@ -572,6 +574,7 @@ const ROUTES = {
     const { p } = ctx;
     if (!Number.isInteger(stage) || stage < 1 || stage > Math.min(p.stage_max + 1, MAX_STAGE))
       throw new HttpError(400, 'Estágio ainda bloqueado.');
+    if (regionOf(stage).expansion && !hasAscended(ctx)) throw new HttpError(400, 'As expansões abrem com um herói ascendido (7★).');
     const now = Date.now();
     fightCooldown(p, now);
     const party = partyForBattle(ctx);
@@ -1004,6 +1007,7 @@ const ROUTES = {
     const stars = heroStarsOf(h);
     if (stars >= MAX_STARS) throw new HttpError(400, 'Esse herói já está no máximo de estrelas.');
     if (h.level < STAR_MAX_LEVEL[stars]) throw new HttpError(400, `Leve o herói ao nível ${STAR_MAX_LEVEL[stars]} antes de evoluir.`);
+    if (stars + 1 >= ASCEND_STARS && ctx.p.stage_max < ASCEND_NEED_STAGE) throw new HttpError(400, `A Ascensão abre depois de vencer o estágio ${ASCEND_NEED_STAGE}.`);
     const cost = user.free ? { fitas: 0, gold: 0 } : EVOLVE_COST[stars];
     if (ctx.p.fitas < cost.fitas) throw new HttpError(400, 'Fitas insuficientes.');
     if (ctx.p.gold < cost.gold) throw new HttpError(400, 'Ouro insuficiente.');

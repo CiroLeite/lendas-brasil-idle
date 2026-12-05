@@ -1,7 +1,7 @@
 // Guia público: descrições + onde conseguir cada coisa.
 // Calculado no servidor a partir dos dados reais do jogo (nunca fica desatualizado).
 // As fórmulas e efeitos internos das habilidades (fx) não são enviados: só nome e descrição.
-import { HEROES, CLASSES, MOBS, BOSSES, REGIONS, MAPS, MAX_STAGE, stageInfo } from './data.js';
+import { HEROES, CLASSES, MOBS, BOSSES, REGIONS, MAPS, MAX_STAGE, stageInfo, regionOf } from './data.js';
 import { SETS, STICKERS, DUNGEONS } from './gear.js';
 import { KITS, CLASS_INFO } from './kits.js';
 import { COMPS } from './comps.js';
@@ -66,7 +66,7 @@ function buildGuide() {
       name: m.name, el: m.el, region: m.region, lore: MOB_LORE[k], stages: ranges(appears[k] || []),
     }])),
     bosses: Object.fromEntries(Object.entries(BOSSES).map(([n, b]) => [b.key, {
-      name: b.name, el: b.el, stage: Number(n), guardian: !!b.guardian, lore: BOSS_LORE[b.key], region: REGIONS.find(r => n >= r.from && n <= r.to).id,
+      name: b.name, el: b.el, stage: Number(n), guardian: !!b.guardian, lore: BOSS_LORE[b.key], region: regionOf(Number(n)).id,
     }])),
     regions: Object.fromEntries(REGIONS.map(r => [r.id, REGION_LORE[r.id]])),
     maps: Object.fromEntries(MAPS.map(m => [m.id, MAP_LORE[m.id]])),

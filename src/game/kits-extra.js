@@ -126,6 +126,18 @@ export const EXTRA_KITS = {
       mains: { 2: 'spd', 4: 'def_pct', 6: 'hp_pct' }, subs: ['spd', 'hp_pct', 'def_pct'], stickers: ['ema', 'cupinzeiro', 'onibus'],
       tip: 'Mais velocidade = mais Chocalhos por luta = inimigos jogando menos.' },
   },
+  berranteiro: {
+    lore: 'Na comitiva pantaneira, o berranteiro vai na frente. O berrante, feito de chifre de boi emendado, tem um toque para cada coisa: seguir viagem, parar para o pouso, juntar a boiada, atravessar o rio na cheia. Dizem que um bom berranteiro é ouvido a légua e meia e que o gado conhece o toque dele como gente conhece o próprio nome. Na expansão do Pantanal, é ele quem guia a party pelos corixos.',
+    basic: { name: 'Estalo do Laço', desc: 'Uma laçada no inimigo mais fraco: 100% do ataque.' },
+    s2: { name: 'Toque de Estrada', cd: 4, desc: 'O toque de seguir viagem: adianta a vez de toda a party em 30% e dá +30% de velocidade por 2 turnos.',
+      fx: [{ do: 'gauge', to: 'allies', amount: 300 }, { do: 'buff', to: 'allies', type: 'spd_up', turns: 2 }] },
+    passive: { name: 'Pouso da Comitiva', kind: 'start_buff', to: 'allies', type: 'atk_up', turns: 2, desc: 'A luta começa com a comitiva descansada: toda a party ganha +30% de ataque nos 2 primeiros turnos.' },
+    ginga: { name: 'Travessia na Cheia', desc: 'O toque de atravessar o rio: cura toda a party em 100% do ataque, dá +30% de ataque por 3 turnos e atrasa a vez de todos os inimigos em 20%.',
+      fx: [{ do: 'heal', to: 'all', mult: 1.0 }, { do: 'buff', to: 'allies', type: 'atk_up', turns: 3 }, { do: 'gauge', to: 'enemies', amount: -200 }] },
+    build: { role: 'Acelerador: a party age antes e bate mais forte desde o primeiro turno.', sets: ['asabranca', 'chimarrao'],
+      mains: { 2: 'spd', 4: 'hp_pct', 6: 'hp_pct' }, subs: ['spd', 'hp_pct', 'def_pct'], stickers: ['queixada', 'queroquero', 'ema'],
+      tip: 'Velocidade acima de tudo: o Toque de Estrada só vale se sair antes dos inimigos.' },
+  },
   pantaneiro: {
     lore: 'Conduz boiada pelo Pantanal na época da cheia, quando o caminho vira lago e o gado nada. O berrante dele chama a boiada de longe e acalma o bicho mais bravo. Água pela cintura, jacaré do lado: ele não muda o passo.',
     basic: { name: 'Chicote de Couro', desc: 'Uma chicotada no inimigo mais fraco: 100% do ataque.' },

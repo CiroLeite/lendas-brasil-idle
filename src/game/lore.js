@@ -31,6 +31,10 @@ export const MOB_LORE = {
   graxaim: 'O graxaim-do-campo, raposinha do pampa. Esperto, ataca e se esconde no capim.',
   touro: 'Touro bravo que nenhum peão conseguiu montar. Muita vida e muita força.',
   minuano: 'O vento frio do sudoeste que corta o pampa no inverno. Na luta, gela e empurra.',
+  sucuri: 'A maior cobra do Brasil espera parada na água rasa dos corixos. Quando enrola, não solta: é preciso derrubar antes que ela aperte.',
+  queixada: 'Porcos-do-mato que andam em bando de dezenas e batem os dentes antes de atacar. Quem ouve o estalo no capim sobe na árvore.',
+  jacare_pantanal: 'Milhões deles tomam as baías na seca. Parece preguiçoso no sol, mas fecha a boca mais rápido que o olho acompanha.',
+  piranha_vermelha: 'A piranha de barriga vermelha dos rios do Pantanal. Sozinha é pequena; em cardume, limpa um boi em minutos.',
 };
 
 export const BOSS_LORE = {
@@ -41,6 +45,7 @@ export const BOSS_LORE = {
   cobra_grande: 'Guardiã dos rios da Amazônia, de origem indígena: uma serpente tão grande que os olhos parecem luzes de barco, e que abriu os igarapés ao passar. A luta é uma prova: quem vence ganha o respeito dela.',
   loira: 'Lenda urbana das escolas: aparece no banheiro quando alguém chama o nome dela três vezes diante do espelho. A assombração mais famosa da cidade grande.',
   teiniagua: 'Princesa moura encantada em lagartixa, com uma pedra vermelha brilhando na cabeça, guardiã da caverna da Salamanca do Jarau. Pela lenda, só quem passa nas sete provas da Salamanca sai de lá. A luta contra ela é a última prova.',
+  minhocao_pari: 'Pela lenda de Cuiabá, um minhocão do tamanho de um rio mora no fundo do Pari. Quando ele se vira, as barrancas desabam, as canoas afundam e o rio muda de lugar. Só uma party ascendida aguenta o tranco.',
 };
 
 export const REGION_LORE = {
@@ -48,6 +53,7 @@ export const REGION_LORE = {
   cerrado: 'Veredas de buriti, chapadas e cachoeiras no coração do Brasil. Terra de catira, viola e raizeiras, onde o Pé de Garrafa grita no fundo do mato.',
   rios: 'O rio Amazonas e seus igapós, onde se viaja de barco de recreio e a cheia muda o mapa todo ano. Terra dos ribeirinhos e do festival de Parintins.',
   metropole: 'Centro, morro, orla e periferia da cidade grande. Terra do samba, do hip hop, do grafite e do futebol de várzea, com as lendas urbanas no metrô e nas escolas.',
+  pantanal: 'A maior planície alagada do mundo. Na cheia, o campo vira mar de água doce; na seca, as baías juntam jacarés aos milhares. Terra da comitiva, da chalana e da viola de cocho. Só quem ascendeu um herói consegue atravessar.',
   pampa: 'Campo aberto, coxilhas e estâncias do Rio Grande do Sul. Terra do gaúcho, do chimarrão e das payadas, onde a Salamanca do Jarau guarda suas sete provas.',
 };
 
@@ -59,6 +65,7 @@ export const MAP_LORE = {
   5: 'O rio e o igapó alagado, onde a Cobra Grande espera quem quer passar.',
   6: 'Do centro velho à quebrada, de madrugada, quando as lendas urbanas saem.',
   7: 'As coxilhas do pampa e o caminho até a caverna da Salamanca do Jarau.',
+  8: 'De chalana pelos corixos, entre sucuris e queixadas, até a curva do rio onde o Minhocão do Pari se esconde.',
 };
 
 export const DUNGEON_LORE = {
@@ -97,6 +104,6 @@ export const RESOURCES = {
   patacas: { name: 'Patacas', desc: 'Moeda premium. Paga as invocações de heróis.', source: 'Primeira vitória em cada estágio (30; 300 nos chefes). No futuro também em missões diárias e pacotes.' },
   minerio: { name: 'Minério', desc: 'Material do ferreiro para refinar equipamentos.', source: 'A party farmando (mais em estágios altos), vitórias na campanha e masmorras.' },
   protecao: { name: 'Pedra de Proteção', desc: 'Usada no refino a partir do +11: se falhar, o equipamento não perde nível.', source: 'Primeira vitória contra cada chefe e, com 3% a 8% de chance, cada vitória em masmorra (mais nos andares altos).' },
-  fitas: { name: 'Fitas', desc: 'Fitinhas coloridas de promessa. Usadas para evoluir heróis: 60 para ir de 3★ a 4★, 200 de 4★ a 5★ e 600 de 5★ a 6★ (mais ouro).', source: 'O idle rende 1 por hora mais 1 a cada 10 estágios; cada vitória em masmorra dá 1 (2 a partir do andar 7); missões, Serra do Roncador e Chefe da Semana também dão; liberar uma cópia repetida dá 5 (herói 3★), 15 (4★) ou 50 (5★).' },
+  fitas: { name: 'Fitas', desc: 'Fitinhas coloridas de promessa. Usadas para evoluir heróis: 60 para ir de 3★ a 4★, 200 de 4★ a 5★, 600 de 5★ a 6★ e 1.500 na Ascensão de 6★ a 7★ (mais ouro).', source: 'O idle rende 1 por hora mais 1 a cada 10 estágios; cada vitória em masmorra dá 1 (2 a partir do andar 7); missões, Serra do Roncador e Chefe da Semana também dão; liberar uma cópia repetida dá 5 (herói 3★), 15 (4★) ou 50 (5★).' },
   energy: { name: 'Fôlego', desc: 'Gasto nas masmorras: 6 por luta, máximo de 60.', source: 'Volta sozinho: 1 a cada 5 minutos.' },
 };

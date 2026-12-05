@@ -168,7 +168,8 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .battle.sc-rios { background-image: url(/sprites/bg/faixa-rio.png), url(/sprites/bg/rios.png); }
 .battle.sc-metropole { background-image: url(/sprites/bg/faixa-rua.png), url(/sprites/bg/metropole.png); }
 .battle.sc-pampa { background-image: url(/sprites/bg/faixa-estrada.png), url(/sprites/bg/pampa.png); }
-.battle.sc-rios, .battle.sc-metropole, .battle.sc-pampa { background-repeat: repeat-x, repeat; background-position: center, 0 0; background-size: auto 120px, 384px; }
+.battle.sc-pantanal { background-image: url(/sprites/bg/faixa-rio.png), url(/sprites/bg/pantanal.png); }
+.battle.sc-rios, .battle.sc-metropole, .battle.sc-pampa, .battle.sc-pantanal { background-repeat: repeat-x, repeat; background-position: center, 0 0; background-size: auto 120px, 384px; }
 .battle::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(27,20,16,.5); }
 .battle.night::before { background: linear-gradient(rgba(31,42,68,.82), rgba(31,42,68,.58) 50%, rgba(27,20,16,.7)); }
 .battle.dark::before { background: radial-gradient(ellipse at center, rgba(27,20,16,.5) 15%, rgba(27,20,16,.94) 80%); }
@@ -374,6 +375,8 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .comp-hero.focus { border-color: var(--ink); background: var(--paper-2); }
 .comp-hero.missing .token { opacity: .35; filter: grayscale(.7); }
 .stars .evo { color: #c0392b; }
+.stars .asc { color: #8a72c8; text-shadow: 0 0 4px #d8c8ff; }
+.region.expansion { border-color: #8a72c8; }
 .stars .awk { display: inline-block; margin-left: 4px; font-size: 10px; font-weight: 800; padding: 0 4px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--ochre); color: var(--ink); vertical-align: middle; }
 .evo-box { border-top: 1px dashed var(--ink-2); padding: 10px 0 4px; }
 .evo-box p { margin: 6px 0; font-size: 13px; line-height: 1.4; }

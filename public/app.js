@@ -43,7 +43,8 @@ const fmt = n => Math.floor(n).toLocaleString('pt-BR');
 const stars = r => h('span', { class: 'stars' }, '★'.repeat(r));
 // Estrelas de um herói do jogador: as ganhas por evolução aparecem em outra cor; despertar como selo.
 const heroStars = hero => h('span', { class: 'stars' }, '★'.repeat(hero.rarity),
-  hero.stars > hero.rarity ? h('span', { class: 'evo' }, '★'.repeat(hero.stars - hero.rarity)) : null,
+  hero.stars > hero.rarity ? h('span', { class: 'evo' }, '★'.repeat(Math.min(hero.stars, 6) - hero.rarity)) : null,
+  hero.stars >= 7 ? h('span', { class: 'asc', title: 'Ascendido' }, '★') : null,
   hero.awaken ? h('span', { class: 'awk', title: `Desperto ${hero.awaken}/5` }, `D${hero.awaken}`) : null);
 const elTag = el => h('span', { class: `el-tag el-${el}` }, S.catalog.elements[el].name);
 const bar = (pct, cls = '') => h('div', { class: `bar ${cls}` }, h('span', { width: `${Math.max(0, Math.min(100, pct))}%` }));
@@ -232,7 +233,7 @@ const TUTORIAL = [
   { when: st => st.stageMax >= 8, tab: 'base', title: 'Missões do dia',
     text: 'Todo dia há missões, metas da semana e um presente de login. É a maior fonte de patacas de graça. O botão Missões fica aqui na Base.', go: 'missoes', btn: 'Ver missões' },
   { when: st => st.stageMax >= 10, tab: 'mochila', title: 'Ferreiro, álbum e evolução',
-    text: 'Na Mochila: o Ferreiro refina equipamentos até +20 e o Álbum guarda figurinhas (cada uma dá vida para todos). No detalhe do herói, a Evolução leva qualquer herói até 6★. Dúvidas? O Guia do jogo explica tudo.', go: 'mochila', btn: 'Ver mochila' },
+    text: 'Na Mochila: o Ferreiro refina equipamentos até +20 e o Álbum guarda figurinhas (cada uma dá vida para todos). No detalhe do herói, a Evolução leva qualquer herói até 6★ (e, depois do estágio 70, à Ascensão 7★). Dúvidas? O Guia do jogo explica tudo.', go: 'mochila', btn: 'Ver mochila' },
 ];
 function tutorialTip() {
   const st = S.state;
@@ -407,8 +408,17 @@ function viewCampanha(main) {
   if (S.campView === 'desafios') return viewDesafios(main);
   const st = S.state;
   for (const r of S.catalog.regions) {
-    const open = st.stageMax + 1 >= r.from;
+    const open = st.stageMax + 1 >= r.from && (!r.expansion || st.ascended);
     const done = st.stageMax >= r.to;
+    if (!open && r.expansion) {
+      main.append(h('section', { class: 'card region locked-region expansion' },
+        h('div', { class: 'row spread' }, h('h2', {}, r.name), h('span', { class: 'macro' }, `Expansão · ${r.macro}`)),
+        h('p', { class: 'muted lore' }, G().regions[r.id]),
+        h('p', {}, h('b', {}, 'Abre com um herói ascendido (7★). '),
+          st.stageMax >= st.ascendNeedStage ? 'A Ascensão já está liberada: no detalhe de um herói 6★ nível 45, em Evolução.' : `A Ascensão libera depois de vencer o estágio ${st.ascendNeedStage}.`),
+        h('p', { class: 'muted' }, `Poder recomendado: ${fmtK(S.catalog.power.stages[r.from])} a ${fmtK(S.catalog.power.stages[r.to])}.`)));
+      continue;
+    }
     if (!open) {
       main.append(h('section', { class: 'card region locked-region' },
         h('div', { class: 'row spread' }, h('h2', {}, r.name), h('span', { class: 'macro' }, r.macro)),
@@ -416,7 +426,7 @@ function viewCampanha(main) {
       continue;
     }
     const sec = h('section', { class: 'card region' },
-      h('div', { class: 'row spread' }, h('h2', {}, r.name, done ? ' ✓' : ''), h('span', { class: 'macro' }, r.macro)),
+      h('div', { class: 'row spread' }, h('h2', {}, r.name, done ? ' ✓' : ''), h('span', { class: 'macro' }, r.expansion ? `Expansão · ${r.macro}` : r.macro)),
       h('p', { class: 'muted lore' }, G().regions[r.id]),
       h('button', { class: 'btn ghost small', onclick: () => go('guia', { guideView: 'regioes', guideRegion: r.id }) }, 'Cultura, lugares e festas'));
     for (const m of S.catalog.maps.filter(x => x.region === r.id)) {
@@ -478,7 +488,7 @@ function viewDesafios(main) {
         h('button', { class: 'btn red block', onclick: () => act(async () => {
           const r = await api('POST', '/api/tower', { floor: t.floor });
           await playBattle(r, `${t.name} · patamar ${t.floor}`, r.win ? `Recompensa: ${rewardText(Object.fromEntries(Object.entries(r.reward).filter(([, v]) => v)))}` : null,
-            { region: S.catalog.regions[Math.floor((t.floor - 1) / 10) % S.catalog.regions.length].id, mode: 'night' });
+            { region: ((rs) => rs[Math.floor((t.floor - 1) / 10) % rs.length].id)(S.catalog.regions.filter(g => !g.expansion)), mode: 'night' });
           setState(r.state); S.challenge = null; render();
         }) }, `Subir para o patamar ${t.floor}`)],
       h('p', { class: 'muted' }, `A subida recomeça em ${days(t.resetsAt)} (dia 1º de cada mês) e as recompensas podem ser ganhas de novo.`),
@@ -587,7 +597,7 @@ function runDungeon(id, floor, runs) {
 
 // ---------- Batalha (só animação do resultado que veio do servidor) ----------
 // Cenário da luta: chão da região (dia), noite (Serra e Chefe) ou escuro (masmorras).
-const SCENE_REGIONS = new Set(['sertao', 'cerrado', 'rios', 'metropole', 'pampa']);
+const SCENE_REGIONS = new Set(['sertao', 'cerrado', 'rios', 'metropole', 'pampa', 'pantanal']);
 const sceneClass = scene => `battle sc-${SCENE_REGIONS.has(scene?.region) ? scene.region : 'sertao'} ${scene?.mode || 'day'}`;
 
 function playBattle(r, title, summary, scene) {
@@ -714,7 +724,7 @@ function viewHerois(main) {
     h('div', { class: 'chips' }, chip('Todos', !F.el, () => set({ el: '' })),
       ...Object.entries(S.catalog.elements).map(([k, e]) => chip(e.name, F.el === k, () => set({ el: F.el === k ? '' : k })))),
     h('div', { class: 'row filter-row' },
-      sel(F.region, [['', 'Todas as regiões'], ...S.catalog.regions.map(r => [r.id, r.name])], v => set({ region: v }), 'Região'),
+      sel(F.region, [['', 'Todas as regiões'], ...S.catalog.regions.filter(r => !r.expansion).map(r => [r.id, r.name])], v => set({ region: v }), 'Região'),
       sel(F.cls, [['', 'Todas as classes'], ...classesOwned.map(c => [c, S.catalog.classes[c].name])], v => set({ cls: v }), 'Classe')),
     h('div', { class: 'row filter-row' },
       sel(F.sort, [['power', 'Ordenar: poder'], ['level', 'Ordenar: nível'], ['rarity', 'Ordenar: estrelas'], ['name', 'Ordenar: nome']], v => set({ sort: v }), 'Ordenar'),
@@ -836,13 +846,15 @@ function evolutionCard(hero) {
   const evo = pg.evolve;
   const evoBox = evo
     ? h('div', { class: 'evo-box' },
-      h('div', { class: 'row spread' }, h('b', {}, `Evoluir para ${evo.to}★`), h('small', { class: 'muted' }, `nível máximo ${hero.maxLevel} → ${evo.toMaxLevel}`)),
-      h('p', { class: 'muted' }, `Atributos sobem cerca de 15% e o herói pode subir mais ${evo.toMaxLevel - hero.maxLevel} níveis. O nível atual não se perde.`),
-      h('div', { class: 'costs' }, cost('Nível', hero.level, evo.needLevel), cost('Fitas', st.fitas, evo.fitas), cost('Ouro', st.gold, evo.gold)),
-      h('button', { class: 'btn red block', disabled: hero.level < evo.needLevel || (!free && (st.fitas < evo.fitas || st.gold < evo.gold)),
-        onclick: () => act(async () => { const r = await api('POST', '/api/hero/evolve', { hero: hero.key }); setState(r.state); toast(`${hero.short} agora tem ${r.stars}★!`); render(); }) },
-        hero.level < evo.needLevel ? `Chegue ao nível ${evo.needLevel} para evoluir` : `Evoluir para ${evo.to}★`))
-    : h('p', {}, h('b', {}, 'Estrelas no máximo (6★).'));
+      h('div', { class: 'row spread' }, h('b', {}, evo.ascend ? 'Ascensão (7★)' : `Evoluir para ${evo.to}★`), h('small', { class: 'muted' }, `nível máximo ${hero.maxLevel} → ${evo.toMaxLevel}`)),
+      h('p', { class: 'muted' }, evo.ascend
+        ? `O herói ascende: atributos sobem cerca de 13%, a velocidade sobe e ele pode chegar ao nível ${evo.toMaxLevel}. Um herói ascendido abre as expansões do mapa (a primeira é o Pantanal).`
+        : `Atributos sobem cerca de 15% e o herói pode subir mais ${evo.toMaxLevel - hero.maxLevel} níveis. O nível atual não se perde.`),
+      h('div', { class: 'costs' }, evo.needStage ? cost('Estágio vencido', st.stageMax, evo.needStage) : null, cost('Nível', hero.level, evo.needLevel), cost('Fitas', st.fitas, evo.fitas), cost('Ouro', st.gold, evo.gold)),
+      h('button', { class: 'btn red block', disabled: hero.level < evo.needLevel || st.stageMax < (evo.needStage || 0) || (!free && (st.fitas < evo.fitas || st.gold < evo.gold)),
+        onclick: () => act(async () => { const r = await api('POST', '/api/hero/evolve', { hero: hero.key }); setState(r.state); toast(r.stars >= 7 ? `${hero.short} ascendeu! As expansões estão abertas.` : `${hero.short} agora tem ${r.stars}★!`); render(); }) },
+        st.stageMax < (evo.needStage || 0) ? `Vença o estágio ${evo.needStage} para ascender` : hero.level < evo.needLevel ? `Chegue ao nível ${evo.needLevel} para evoluir` : evo.ascend ? 'Ascender' : `Evoluir para ${evo.to}★`))
+    : h('p', {}, h('b', {}, 'Herói ascendido: estrelas no máximo (7★).'));
   const aw = pg.awaken;
   const awBox = h('div', { class: 'evo-box' },
     h('div', { class: 'row spread' }, h('b', {}, `Despertar ${hero.awaken}/5`), h('small', { class: 'muted' }, `${hero.dupes} cópia${hero.dupes === 1 ? '' : 's'} repetida${hero.dupes === 1 ? '' : 's'}`)),
@@ -1231,6 +1243,7 @@ function viewGuia(main) {
       ...Object.values(G().resources).map(r => h('div', { class: 'res-entry' }, h('b', {}, r.name), h('p', {}, r.desc), h('small', { class: 'muted' }, `Onde conseguir: ${r.source}`)))),
     h('section', { class: 'card' }, h('h3', {}, 'Evolução de heróis'),
       h('p', {}, 'Todo herói pode chegar a 6★, até os de 3★. Com o herói no nível máximo, gaste Fitas e ouro para ganhar uma estrela: os atributos sobem cerca de 15% e o nível máximo aumenta (3★ 30, 4★ 35, 5★ 40, 6★ 45). O nível atual não se perde. A raridade natural continua valendo: um 5★ de nascença tem 16% a mais que um 3★ evoluído até 5★, e kits mais fortes.'),
+      h('p', {}, 'Ascensão (7★): depois de vencer o estágio 70, um herói 6★ no nível 45 pode ascender com 1.500 Fitas e 15 milhões de ouro. Ganha cerca de 13% de atributos, mais velocidade e nível máximo 50. Ter um herói ascendido abre as expansões do mapa, a começar pelo Pantanal (estágios 71 a 80).'),
       h('p', {}, 'Cópias repetidas da Invocação servem para Despertar o herói (até 5 níveis: +5% de vida, ataque e defesa por nível; no 3 a habilidade própria recarrega mais rápido; no 5 a luta começa com metade da Ginga) ou podem ser liberadas por Fitas.')),
     h('section', { class: 'card' }, h('h3', {}, 'Figurinhas'),
       h('p', {}, 'Cada inimigo e cada chefe tem uma figurinha. Colada no álbum, dá +1% de vida para todos os heróis, para sempre; cada página completa dá +3% de ataque. Cópias extras podem ser encaixadas no equipamento para um bônus maior. No álbum (Mochila → Álbum), toque numa figurinha para ver onde ela cai.')));

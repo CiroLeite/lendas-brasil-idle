@@ -2,7 +2,7 @@
 // Uso: node scripts/calibrate.mjs  → mostra o valor e a curva de times de referência.
 import { simulate, buildParty, buildEnemies } from '../src/game/combat.js';
 import { teamStats } from '../src/game/team.js';
-import { stageInfo, heroStats, _setLateGrowthForCalibration, RARITY_MAX_LEVEL, HEROES } from '../src/game/data.js';
+import { stageInfo, heroStats, _setLateGrowthForCalibration, _setExpGrowthForCalibration, RARITY_MAX_LEVEL, HEROES } from '../src/game/data.js';
 import { fullStats, STICKERS } from '../src/game/gear.js';
 
 const SIMS = 40;
@@ -23,8 +23,8 @@ function maxedGear(r, lvl, ref, sticker) {
 function team(keys, prof) {
   const album = prof.album ? { hp_pct: Object.keys(STICKERS).length, atk_pct: 15 } : {};
   return keys.map(k => {
-    const lv = Math.min(prof.level, RARITY_MAX_LEVEL[HEROES[k].rarity]);
-    return { hero_key: k, level: lv, stats: fullStats(heroStats(k, lv), maxedGear(prof.pr, prof.pl, prof.ref, 'teiniagua'), album) };
+    const lv = prof.stars ? prof.level : Math.min(prof.level, RARITY_MAX_LEVEL[HEROES[k].rarity]);
+    return { hero_key: k, level: lv, stats: fullStats(heroStats(k, lv, prof.stars || HEROES[k].rarity, prof.awaken || 0), maxedGear(prof.pr, prof.pl, prof.ref, 'teiniagua'), album) };
   });
 }
 function winRate(party, n) {
@@ -52,6 +52,20 @@ console.log('LATE_GROWTH =', g);
 for (const [name, prof] of [['no máximo', MAX], ['meio do caminho', MID], ['início do fim de jogo', EARLY]]) {
   console.log(name.padEnd(22), [30, 40, 50, 60, 70].map(n => `${n}:${Math.round(avgWin(prof, n) * 100)}%`).join('  '));
 }
+// Expansões: time ascendido (7★, nível 50, desperto 3, equipamento no máximo) vence ~60% o estágio 80.
+const ASC = { ...MAX, level: 50, stars: 7, awaken: 3 };
+const SIX = { ...MAX, level: 45, stars: 6, awaken: 3 };
+let elo = 1.05, ehi = 6;
+for (let i = 0; i < 14; i++) {
+  const mid = Math.sqrt(elo * ehi);
+  _setExpGrowthForCalibration(mid);
+  if (avgWin(ASC, 80) >= 0.6) elo = mid; else ehi = mid;
+}
+const e = +elo.toFixed(3);
+_setExpGrowthForCalibration(e);
+console.log('EXP_GROWTH =', e);
+for (const [name, prof] of [['ascendido (7★ nv 50)', ASC], ['6★ nível 45', SIX]])
+  console.log(name.padEnd(22), [70, 72, 75, 78, 80].map(n => `${n}:${Math.round(avgWin(prof, n) * 100)}%`).join('  '));
 if (process.argv[2] === 'detalhe') {
   for (const [name, prof] of [['máximo', MAX], ['meio', MID], ['início', EARLY]])
     console.log(name.padEnd(8), [61, 63, 65, 67, 69, 70].map(n => `${n}:${Math.round(winRate(team(KEYS, prof), n) * 100)}%`).join(' '));

@@ -48,6 +48,7 @@ const P = {
   bueiro: ['.eeee.', 'efefef', 'eeeeee', 'efefef', '.eeee.'],
   vaso: ['.MGM.', 'MGMGM', '.MMM.', '.RRR.', '.QRQ.'],
   mourao: ['ee', 'ed', 'ee', 'ed', 'ee', 'ee'],
+  caranda: ['M.M.M.M', '.MGMGM.', 'MGGMGGM', '..MeM..', '...e...', '...e...', '...e...', '...d...', '...e...', '..eee..'],
 };
 
 function rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32; }
@@ -107,6 +108,12 @@ export const SCENES = {
     name: 'Rios e Várzeas', seed: 37,
     ground: ['mata1', 'mata2', 'mata0'], speck: ['mata0', 'sol0'],
     props: [['junco', 7], ['flor', 4], ['pedra', 2]],
+    band: 'rio',
+  },
+  pantanal: {
+    name: 'Pantanal', seed: 61,
+    ground: ['mata1', 'agua1', 'mata0'], speck: ['agua0', 'sol0'],
+    props: [['caranda', 4], ['junco', 6], ['capim', 4]],
     band: 'rio',
   },
   metropole: {

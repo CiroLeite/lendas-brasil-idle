@@ -57,14 +57,30 @@ test('evoluir: exige nível máximo, cobra Fitas e ouro, sobe estrela e nível m
   assert.equal(r.status, 400);
 });
 
-test('evolução para no 6★ e o XP respeita o nível máximo da estrela', async () => {
+test('Ascensão (7★) só depois do estágio 70; para no 7★; expansão só com herói ascendido', async () => {
   const { env, api } = await newPlayer();
   env.DB.raw.exec("UPDATE heroes SET stars = 6, level = 45 WHERE hero_key = 'ze_gibao'");
-  env.DB.raw.exec('UPDATE players SET gold = 99999999, fitas = 9999');
-  const r = await api('POST', '/api/hero/evolve', { hero: 'ze_gibao' });
-  assert.equal(r.status, 400);
-  const ze = zeOf(await api('GET', '/api/state'));
-  assert.equal(ze.maxLevel, 45); assert.equal(ze.progress.evolve, null);
+  env.DB.raw.exec('UPDATE players SET gold = 99999999, fitas = 9999, stage_max = 70, farm_stage = 70');
+  let ze = zeOf(await api('GET', '/api/state'));
+  assert.equal(ze.progress.evolve.ascend, true); assert.equal(ze.progress.evolve.fitas, 1500);
+  let r = await api('POST', '/api/fight', { stage: 71 });
+  assert.equal(r.status, 400, 'expansão fechada sem herói ascendido');
+  env.DB.raw.exec('UPDATE players SET stage_max = 69');
+  r = await api('POST', '/api/hero/evolve', { hero: 'ze_gibao' });
+  assert.equal(r.status, 400, 'Ascensão exige o estágio 70');
+  env.DB.raw.exec('UPDATE players SET stage_max = 70');
+  r = await api('POST', '/api/hero/evolve', { hero: 'ze_gibao' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.stars, 7); assert.equal(r.body.state.ascended, true);
+  assert.equal(r.body.state.fitas, 9999 - 1500); assert.equal(r.body.state.gold, 99999999 - 15000000);
+  ze = zeOf(r);
+  assert.equal(ze.maxLevel, 50); assert.equal(ze.progress.evolve, null);
+  env.DB.raw.exec("UPDATE heroes SET level = 50 WHERE hero_key = 'ze_gibao'");
+  r = await api('POST', '/api/hero/evolve', { hero: 'ze_gibao' });
+  assert.equal(r.status, 400, 'não passa do 7★');
+  env.DB.raw.exec('UPDATE players SET last_fight = 0');
+  r = await api('POST', '/api/fight', { stage: 71 });
+  assert.equal(r.status, 200, 'com herói ascendido a expansão abre');
 });
 
 test('despertar gasta cópia e ouro; liberar cópias dá Fitas', async () => {

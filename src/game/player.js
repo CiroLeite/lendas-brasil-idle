@@ -1,5 +1,5 @@
 // Regras de progresso do jogador: idle/offline, XP, níveis e atributos finais.
-import { HEROES, STAR_MAX_LEVEL, MAX_STARS, EVOLVE_COST, AWAKEN_MAX, awakenGold, RELEASE_FITAS, heroStarsOf, OFFLINE_CAP_MS, stageInfo, xpToNext, heroStats, CLASSES } from './data.js';
+import { HEROES, STAR_MAX_LEVEL, MAX_STARS, ASCEND_STARS, ASCEND_NEED_STAGE, EVOLVE_COST, AWAKEN_MAX, awakenGold, RELEASE_FITAS, heroStarsOf, OFFLINE_CAP_MS, stageInfo, xpToNext, heroStats, CLASSES } from './data.js';
 import { fullStats } from './gear.js';
 import { festaIdleBonus } from './culture.js';
 
@@ -58,7 +58,7 @@ export function progressInfo(h) {
   const stars = heroStarsOf(h);
   const awaken = h.awaken || 0;
   return {
-    evolve: stars < MAX_STARS ? { to: stars + 1, ...EVOLVE_COST[stars], needLevel: STAR_MAX_LEVEL[stars], toMaxLevel: STAR_MAX_LEVEL[stars + 1] } : null,
+    evolve: stars < MAX_STARS ? { to: stars + 1, ...EVOLVE_COST[stars], needLevel: STAR_MAX_LEVEL[stars], toMaxLevel: STAR_MAX_LEVEL[stars + 1], ascend: stars + 1 >= ASCEND_STARS, needStage: stars + 1 >= ASCEND_STARS ? ASCEND_NEED_STAGE : 0 } : null,
     awaken: awaken < AWAKEN_MAX ? { to: awaken + 1, gold: awakenGold(awaken), copies: 1 } : null,
     releaseFitas: RELEASE_FITAS[HEROES[h.hero_key].rarity],
   };

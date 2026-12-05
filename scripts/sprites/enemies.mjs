@@ -173,6 +173,12 @@ export const ENEMY_SPRITES = {
   queroquero: { tpl: 'passaro', el: 'sol', slots: { H: 'ink6', B: 'ink2', W: 'ink0', T: 'ink5', b: 'fogo1' } },
   graxaim: Q({ B: 'ink3', b: 'ink4', H: 'ink3', K: 'ink3', L: 'ink5', T: 'ink2', n: 'ink5' }, { el: 'mata' }),
   touro: Q({ B: 'ink5', b: 'ink6', H: 'ink5', K: 'ink0', L: 'ink6', T: 'ink5', n: 'ink4' }, { el: 'fogo' }),
+  // Pantanal (expansão)
+  sucuri: { tpl: 'cobra', el: 'agua', slots: { H: 'mata2', B: 'mata2', b: 'ink6', R: 'sol1', t: 'fogo1' } },
+  queixada: Q({ B: 'ink5', b: 'ink6', H: 'ink5', K: null, L: 'ink6', T: 'ink5', n: 'ink0' }, { el: 'mata' }),
+  jacare_pantanal: { tpl: 'lagarto', el: 'agua', slots: { H: 'ink3', B: 'ink3', T: 'ink4', L: 'ink4' } },
+  piranha_vermelha: { tpl: 'peixe', el: 'fogo', noMirror: true, slots: { F: 'ink2', f: 'fogo1', T: 'ink3', w: 'ink0' } },
+  minhocao_pari: { tpl: 'minhocao', el: 'agua', slots: { W: 'ink3', w: 'ink4', d: 'agua2' } },
   minuano: { tpl: 'fantasma', el: 'agua', slots: { G: 'ink0', g: 'agua0', M: 'agua1' } },
   aho_aho: Q({ B: 'ink0', b: 'ink1', H: 'ink4', K: 'ink3', L: 'ink4', T: 'ink0', n: 'ink5' }, { el: 'mata' }),
   // Chefes
