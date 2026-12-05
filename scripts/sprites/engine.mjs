@@ -59,7 +59,7 @@ export function sheetPNG(frames) {
       const c = f.get(x, y); if (!c) continue;
       const o = (y * W + i * w + x) * 4;
       if (c === 'shadow') { rgba.set([27, 20, 16, 90], o); continue; }
-      rgba.set([...hex(PALETTE[c]), 255], o);
+      rgba.set([...hex(c[0] === '#' ? c : PALETTE[c]), 255], o); // '#rrggbb' = cor da interface (fora da paleta dos sprites)
     }
   });
   return encodePNG(W, h, rgba);

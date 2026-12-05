@@ -7,7 +7,7 @@ import worker from '../src/worker.js';
 import { createDb } from './d1-shim.js';
 
 const PUBLIC = new URL('../public/', import.meta.url).pathname;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff' };
 const ASSETS = {
   async fetch(req) {
     let p = new URL(req.url).pathname;
