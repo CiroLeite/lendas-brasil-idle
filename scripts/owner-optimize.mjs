@@ -14,7 +14,7 @@ const SUB_HI = { atk: 10, def: 10, hp: 100, atk_pct: 7, def_pct: 7, hp_pct: 7, s
 const MAIN_FIXED = { 1: 'atk', 3: 'def', 5: 'hp' };
 
 // 6 patuás lendários +12 seguindo a build do herói; subatributos no valor máximo, reforços no mais importante.
-function patuasFor(key) {
+export function patuasFor(key) {
   const b = KITS[key].build;
   const four = b.sets.find(s => SETS[s].pieces === 4);
   const twos = b.sets.filter(s => SETS[s].pieces === 2);
@@ -28,13 +28,13 @@ function patuasFor(key) {
     return { kind: 'patua', slot: String(slot), set_key: plan[i], rarity: 5, level: 12, main, subs };
   });
 }
-function equipsFor(key) {
+export function equipsFor(key) {
   const st = KITS[key].build.stickers;
   return ['arma', 'armadura', 'acessorio'].map((slot, i) => ({ kind: 'equip', slot, set_key: null, rarity: 4, level: 20, main: null, subs: [], sticker: st[i] || st[0] }));
 }
 
 const album = albumBonus(Object.keys(STICKERS).map(k => ({ sticker_key: k, in_album: 1 }))).bonus;
-const maxed = key => ({ hero_key: key, level: 45, awaken: 5, stats: fullStats(heroStats(key, 45, 6, 5), [...patuasFor(key), ...equipsFor(key)], album) });
+export const maxed = key => ({ hero_key: key, level: 45, awaken: 5, stats: fullStats(heroStats(key, 45, 6, 5), [...patuasFor(key), ...equipsFor(key)], album) });
 
 function score(keys, tac = {}, floors = [62, 66], sims = 4) {
   const party = teamStats(keys.map(k => ({ ...maxed(k), tac, back: (tac.back || []).includes(k) })));
@@ -43,6 +43,8 @@ function score(keys, tac = {}, floors = [62, 66], sims = 4) {
   return s / (floors.length * sims);
 }
 
+if (import.meta.url !== `file://${process.argv[1]}`) { /* importado: só as funções acima */ } else main();
+function main() {
 // Desempate: dano médio contra os 7 Chefes da Semana (em milhões, peso pequeno).
 function bossDmg(keys, tac = {}) {
   const party = teamStats(keys.map(k => ({ ...maxed(k), tac, back: (tac.back || []).includes(k) })));
@@ -91,3 +93,4 @@ out.push(`UPDATE players SET party = ${q(JSON.stringify(best))}, tactics = ${q(J
 out.push(`INSERT INTO admin_log (admin_id, target_id, action, detail, at) SELECT id, id, 'optimize-account', ${q(JSON.stringify({ party: best, reserves, via: 'migration 0014' }))}, ${now} FROM users WHERE username = ${q(OWNER)};`);
 console.log(out.join('\n'));
 console.error(`party ${best.join(', ')} | reservas ${reserves.join(', ')} | tática ${JSON.stringify(bestTac)} | top3 ${finalists.slice(0, 3).map(f => f.keys.join('+') + ':' + f.s.toFixed(2)).join(' ; ')}`);
+}

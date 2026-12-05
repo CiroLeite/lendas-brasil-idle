@@ -186,3 +186,22 @@ test('pausa das 2 etapas está desligada e a migração 0014 otimiza só a conta
   const outro = env.DB.raw.prepare("SELECT COUNT(*) AS n FROM items i JOIN users u ON u.id = i.user_id WHERE u.username = 'alguem'").get().n;
   assert.equal(outro, 0);
 });
+
+test('migração 0015 completa o progresso só da conta do dono, sem pagar duas vezes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const env = { DB: createDb() };
+  const dono = client(env);
+  await dono('POST', '/api/register', { username: 'cirok4', password: 'umaSenhaBoa9' });
+  await client(env, '5.5.5.5')('POST', '/api/register', { username: 'zezinho', password: 'umaSenhaBoa9' });
+  const before = (await dono('GET', '/api/state')).body;
+  const sql = readFileSync('migrations/0015_owner_complete.sql', 'utf8');
+  env.DB.raw.exec(sql);
+  const after = (await dono('GET', '/api/state')).body;
+  assert.equal(after.stageMax, 70);
+  assert.ok(after.patacas > before.patacas + 3000, 'pagou as primeiras vitórias');
+  env.DB.raw.exec(sql); // rodar de novo não paga de novo
+  const again = (await dono('GET', '/api/state')).body;
+  assert.equal(again.patacas, after.patacas);
+  const z = env.DB.raw.prepare("SELECT stage_max FROM players p JOIN users u ON u.id = p.user_id WHERE u.username = 'zezinho'").get();
+  assert.equal(z.stage_max, 0);
+});
