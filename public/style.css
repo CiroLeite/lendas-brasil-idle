@@ -170,13 +170,13 @@ nav.tabs button.on { opacity: 1; color: var(--ochre); }
 .battle { position: fixed; inset: 0; z-index: 20; background-color: var(--ink); color: var(--ink); display: flex; flex-direction: column;
   background-repeat: repeat; background-size: 384px; image-rendering: pixelated; }
 /* Cenários (sprites/bg, gerados por scripts/sprites/scenes.mjs). A faixa do meio separa os dois lados. */
-.battle.sc-sertao { background-image: url(/sprites/bg/sertao.png); }
-.battle.sc-cerrado { background-image: url(/sprites/bg/cerrado.png); }
-.battle.sc-rios { background-image: url(/sprites/bg/faixa-rio.png), url(/sprites/bg/rios.png); }
-.battle.sc-metropole { background-image: url(/sprites/bg/faixa-rua.png), url(/sprites/bg/metropole.png); }
-.battle.sc-pampa { background-image: url(/sprites/bg/faixa-estrada.png), url(/sprites/bg/pampa.png); }
-.battle.sc-pantanal { background-image: url(/sprites/bg/faixa-rio.png), url(/sprites/bg/pantanal.png); }
-.battle.sc-rios, .battle.sc-metropole, .battle.sc-pampa, .battle.sc-pantanal { background-repeat: repeat-x, repeat; background-position: center, 0 0; background-size: auto 120px, 384px; }
+.sc-sertao { background-image: url(/sprites/bg/sertao.png); }
+.sc-cerrado { background-image: url(/sprites/bg/cerrado.png); }
+.sc-rios { background-image: url(/sprites/bg/faixa-rio.png), url(/sprites/bg/rios.png); }
+.sc-metropole { background-image: url(/sprites/bg/faixa-rua.png), url(/sprites/bg/metropole.png); }
+.sc-pampa { background-image: url(/sprites/bg/faixa-estrada.png), url(/sprites/bg/pampa.png); }
+.sc-pantanal { background-image: url(/sprites/bg/faixa-rio.png), url(/sprites/bg/pantanal.png); }
+.sc-rios, .sc-metropole, .sc-pampa, .sc-pantanal { background-repeat: repeat-x, repeat; background-position: center, 0 0; background-size: auto 120px, 384px; }
 .battle::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(27,20,16,.5); }
 .battle.night::before { background: linear-gradient(rgba(31,42,68,.82), rgba(31,42,68,.58) 50%, rgba(27,20,16,.7)); }
 .battle.dark::before { background: radial-gradient(ellipse at center, rgba(27,20,16,.5) 15%, rgba(27,20,16,.94) 80%); }
@@ -555,3 +555,104 @@ nav.tabs button.on .tab-ico { filter: drop-shadow(0 0 6px rgba(242,196,106,.55))
 @keyframes fs-float { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
 .fs-map { filter: brightness(.78) saturate(.85); }
 .farm-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 65%, transparent 45%, rgba(0,0,0,.5)); }
+
+/* ================= Mundo: tela principal com a party farmando e o HUD por cima ================= */
+.world { position: fixed; inset: 0; z-index: 0; overflow: hidden; background-color: #15121d;
+  background-repeat: repeat; background-size: 384px; image-rendering: pixelated; }
+.world::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: radial-gradient(ellipse 75% 60% at 50% 55%, transparent 40%, rgba(10,8,14,.55) 100%); }
+.world.night::before { background: linear-gradient(rgba(31,42,68,.55), rgba(31,42,68,.35) 50%, rgba(10,8,14,.6)); }
+body:not(.in-world) .world::after { content: ''; position: absolute; inset: 0; z-index: 3; background: rgba(10,8,14,.72); }
+body.in-world { overflow: hidden; }
+#app { position: relative; z-index: 1; }
+
+.w-party, .w-foes { position: absolute; top: 54%; z-index: 1; display: grid; }
+.w-party { right: calc(50% + 6px); transform: translateY(-50%); grid-template-columns: repeat(2, 78px); gap: 10px 4px; }
+.w-foes { left: calc(50% + 18px); transform: translateY(-50%); grid-template-columns: 82px; gap: 6px; }
+.w-foes .wu:nth-child(2) { margin-left: 34px; }
+.wu { position: relative; display: flex; flex-direction: column; align-items: center; transition: transform .18s, opacity .5s; }
+.wu .wu-name { font-size: 10px; font-weight: 800; color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; white-space: nowrap; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+.wu.foe .wu-name { color: #ffd3c4; }
+.wu .wu-hp { width: 46px; height: 5px; background: #0b0910; border: 1px solid #000; margin: 2px 0 1px; }
+.wu .wu-hp i { display: block; height: 100%; width: 100%; background: linear-gradient(#7ee07a, #3c9a3a); transition: width .25s; }
+.wu.foe .wu-hp i { background: linear-gradient(#ff8a6e, #c8361f); }
+.wu .wu-spr { width: 64px; height: 64px; overflow: hidden; filter: drop-shadow(0 3px 0 rgba(0,0,0,.45)); }
+.wu .wu-spr img { width: 200%; height: 100%; image-rendering: pixelated; animation: frames2 1s steps(2) infinite; }
+.wu.p1, .wu.p3 { margin-top: 18px; }
+.wu.hero.atk { transform: translateX(22px) translateY(-6px); }
+.wu.hero.cast .wu-spr { filter: drop-shadow(0 0 10px var(--elc)) drop-shadow(0 0 4px var(--elc)); }
+.wu.hero.cast { transform: scale(1.1); }
+.wu.foe.hit .wu-spr { animation: w-hit .3s; }
+@keyframes w-hit { 30% { filter: brightness(2.2); transform: translateX(5px); } 70% { transform: translateX(-3px); } }
+.wu.foe.enter { opacity: 0; transform: translateX(60px); }
+.wu.foe.dead { opacity: 0; transform: translateY(8px) scale(.9); }
+.w-fx { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.w-float { position: absolute; transform: translateX(-50%); font-weight: 900; font-size: 14px; text-shadow: 0 2px 0 #000; animation: w-float 1.1s ease-out forwards; }
+.w-float.gold { color: var(--gold); } .w-float.xp { color: #9fd8ff; } .w-float.skill { color: #fff1c8; font-family: var(--serif); font-size: 15px; }
+@keyframes w-float { 0% { opacity: 0; transform: translate(-50%, 6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -34px); } }
+
+/* HUD */
+.hud { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.hud-top { position: absolute; top: 8px; left: 8px; right: 70px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; pointer-events: none; }
+.hud-top > * { pointer-events: auto; }
+.hud-player, .hud-loc { border: 12px solid transparent; border-image: url(/ui/frame.png) 8 fill / 12px / 0 round; image-rendering: pixelated;
+  background: none; color: var(--ink); text-align: left; padding: 0; display: flex; align-items: center; gap: 8px; }
+.hud-player .token { flex: none; }
+.hud-who { display: flex; flex-direction: column; line-height: 1.2; }
+.hud-name { font-family: var(--serif); color: var(--gold); font-size: 16px; text-shadow: 0 2px 0 var(--void); }
+.hud-who small, .hud-loc small { color: var(--ink-2); font-size: 11px; }
+.hud-coins { display: flex; gap: 10px; font-weight: 800; font-size: 12.5px; margin-top: 2px; }
+.hud-coins .pi { width: 16px; height: 16px; }
+.hud-loc { flex-direction: column; align-items: flex-start; gap: 0; }
+.hud-loc b { font-family: var(--serif); color: var(--ink); font-size: 14px; }
+.hud-loc b::before { content: '◆ '; color: var(--red); }
+.hud-festa { margin-top: 3px; font-size: 10.5px; font-weight: 800; color: #2b1a0c; background: var(--gold); padding: 1px 6px; border-radius: 2px; }
+.hud-side { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
+.hud-btn { position: relative; width: 58px; padding: 4px 0 3px; background: linear-gradient(rgba(33,28,44,.92), rgba(20,17,28,.92));
+  border: 2px solid #8a6430; box-shadow: 0 0 0 2px var(--void), 0 3px 8px rgba(0,0,0,.5); border-radius: 3px; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 10px; font-weight: 800; }
+.hud-btn img { width: 32px; height: 32px; image-rendering: pixelated; }
+.hud-btn .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--red);
+  color: #fff; font-size: 11px; display: grid; place-items: center; border: 2px solid var(--void); padding: 0 3px; animation: pulse 1.6s infinite; }
+.hud-tip { flex: 1 1 100%; max-width: 440px; }
+.hud-tip .card { font-size: 13.5px; }
+.hud-tip .card p { margin: 4px 0 6px; }
+.hud-tip .card { margin: 0; }
+.hud-idle { position: absolute; left: 8px; right: 8px; bottom: calc(78px + env(safe-area-inset-bottom)); margin: 0; max-width: 420px; }
+.hud-idle-title { font-family: var(--serif); color: var(--gold); font-size: 16px; }
+.hud-gains { display: flex; gap: 14px; margin: 4px 0 6px; font-size: 14px; }
+.hud-gains span { display: inline-flex; align-items: center; gap: 3px; }
+.hud-gains small { font-weight: 800; color: #9fd8ff; }
+.hud-idle .row { align-items: center; gap: 8px; }
+.hud-idle .btn { min-width: 110px; }
+
+/* Painéis por cima do mundo */
+main.panel { position: relative; padding: 12px 12px 96px; }
+.topbar .panel-close { flex: none; width: 36px; height: 36px; margin-right: 8px; background: var(--inset); color: var(--gold);
+  border: 2px solid #8a6430; border-radius: 3px; font-size: 16px; font-weight: 900; box-shadow: 0 0 0 2px var(--void); }
+
+@media (min-width: 900px) {
+  .w-party { grid-template-columns: repeat(2, 108px); gap: 18px 10px; }
+  .w-foes { grid-template-columns: 110px; }
+  .wu .wu-spr { width: 96px; height: 96px; }
+  .wu .wu-name { font-size: 12px; }
+  .wu .wu-hp { width: 64px; height: 6px; }
+  nav.tabs { top: 10px; bottom: auto; left: auto; right: 84px; background: none; box-shadow: none; }
+  body:not(.in-world) nav.tabs { right: 12px; }
+  nav.tabs .inner { gap: 4px; }
+  nav.tabs button { width: 74px; flex: none; opacity: 1; color: var(--ink); text-shadow: 0 1px 0 #000, 0 0 4px #000; font-weight: 800; font-size: 12.5px; }
+  nav.tabs .tab-ico { width: 48px; height: 48px; filter: drop-shadow(0 3px 0 rgba(0,0,0,.5)); }
+  nav.tabs button.on .tab-ico { filter: drop-shadow(0 0 8px rgba(242,196,106,.7)); }
+  .hud-top { right: 520px; }
+  .hud-side { top: 96px; }
+  .hud-idle { bottom: 14px; }
+  body:not(.in-world) .topbar { padding-right: 420px; }
+}
+
+.world.sc-rios, .world.sc-metropole, .world.sc-pampa, .world.sc-pantanal { background-repeat: repeat-x, repeat; background-size: auto 120px, 384px; background-position: center 56%, 0 0; }
+@media (max-width: 899px) {
+  .hud-player { flex: 1 1 100%; }
+  .hud-loc { flex-direction: row; align-items: baseline; gap: 6px; border-width: 9px; border-image-width: 9px; }
+  .hud-loc b { font-size: 13px; }
+}

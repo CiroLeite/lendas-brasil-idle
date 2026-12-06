@@ -6,7 +6,7 @@ import { HERO_SPRITE_KEYS, ENEMY_SPRITE_KEYS, MAP_SIZE, MAP_NODES, BR_SIZE, BR_C
 const espr = k => (k && ENEMY_SPRITE_KEYS.has(k) ? k : null);
 
 const S = {
-  catalog: null, state: null, fetchedAt: 0, tab: 'base', busy: false,
+  catalog: null, state: null, fetchedAt: 0, tab: 'mundo', busy: false,
   campView: 'campanha', selStage: null, stageInfo: null,
   dungeon: { id: 'gruta', floor: 1, runs: 1 },
   partyEdit: null, heroDetail: null, picker: null,
@@ -168,6 +168,7 @@ async function boot() {
 
 // ---------- login ----------
 function renderLogin(mode = 'login') {
+  document.getElementById('world')?.remove(); clearInterval(worldLoop); document.body.classList.remove('in-world');
   const err = h('div', { class: 'err' });
   const user = h('input', { name: 'username', autocomplete: 'username', maxlength: 20, required: true });
   const pass = h('input', { name: 'password', type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password', maxlength: 128, required: true });
@@ -201,10 +202,22 @@ function renderLogin(mode = 'login') {
 }
 
 // ---------- casca do jogo ----------
+// Telas: o Mundo é a tela principal (a party farmando no mapa, com o HUD por cima);
+// as outras abrem como painéis com moldura por cima do mundo.
+const PANEL_TITLES = { base: 'Acampamento', campanha: 'Lutar', herois: 'Heróis', mochila: 'Mochila', invocar: 'Invocar', admin: 'Painel ADM', guia: 'Guia do jogo', missoes: 'Missões' };
+const NAV = [['mundo', 'Mundo'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
+
 function render() {
   const st = S.state;
-  const tabs = [['base', 'Base'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
-  const main = h('main');
+  ensureWorld();
+  const nav = h('nav', { class: 'tabs' }, h('div', { class: 'inner' }, NAV.map(([k, label]) =>
+    h('button', { class: S.tab === k ? 'on' : '', onclick: () => go(k) }, h('img', { class: 'tab-ico', src: `/sprites/i/tab-${k}.png`, alt: '' }), label))));
+  document.body.classList.toggle('in-world', S.tab === 'mundo');
+  if (S.tab === 'mundo') {
+    app.replaceChildren(hud(), nav);
+    return;
+  }
+  const main = h('main', { class: 'panel' });
   // as telas usam `cond ? h(...) : null`; aqui o null/false é ignorado em vez de virar o texto "null"
   main.append = (...kids) => Element.prototype.append.call(main, ...kids.flat().filter(k => k != null && k !== false));
   ({ base: viewBase, campanha: viewCampanha, herois: viewHerois, mochila: viewMochila, invocar: viewInvocar, admin: viewAdminLoader, guia: viewGuia, missoes: viewMissoes })[S.tab](main);
@@ -212,13 +225,150 @@ function render() {
   if (tip) main.prepend(tip);
   app.replaceChildren(
     h('header', { class: 'topbar' },
-      h('div', { class: 'brand' }, 'Brasilenda', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
+      h('button', { class: 'panel-close', onclick: () => go('mundo'), 'aria-label': 'Voltar ao mundo' }, '✕'),
+      h('div', { class: 'brand' }, PANEL_TITLES[S.tab] || 'Brasilenda', h('small', {}, st.user.name, st.user.free ? h('span', { class: 'free-badge' }, 'modo livre') : null)),
       h('span', { class: 'coin', title: 'Ouro' }, ico('ouro'), fmt(st.gold)),
       h('span', { class: 'coin', title: 'Patacas' }, ico('patacas'), fmt(st.patacas))),
-    main,
-    h('nav', { class: 'tabs' }, h('div', { class: 'inner' }, tabs.map(([k, label]) =>
-      h('button', { class: S.tab === k ? 'on' : '', onclick: () => go(k) }, h('img', { class: 'tab-ico', src: `/sprites/i/tab-${k}.png`, alt: '' }), label)))),
-  );
+    main, nav);
+}
+
+// ---------- Mundo: a party em pixel art farmando no chão da região, com inimigos de lá ----------
+let worldLoop = null;
+function farmPlace(st) {
+  const n = Math.max(1, Math.min(st.farmStage || 1, Math.max(st.stageMax, 1)));
+  const region = S.catalog.regions.find(r => n >= r.from && n <= r.to) || S.catalog.regions[0];
+  const map = S.catalog.maps.find(m => n >= m.from && n <= m.to) || S.catalog.maps[0];
+  return { n, region, map };
+}
+function ensureWorld() {
+  const st = S.state;
+  let w = document.getElementById('world');
+  const key = `${st.farmStage}|${st.stageMax}|${st.party.join(',')}`;
+  if (w && w.dataset.key === key) return;
+  if (!w) { w = h('div', { id: 'world', 'aria-hidden': 'true' }); document.body.prepend(w); }
+  w.dataset.key = key;
+  const { region, map } = farmPlace(st);
+  w.className = `world sc-${SCENE_REGIONS.has(region.id) ? region.id : 'sertao'}${map.id === 3 ? ' night' : ''}`;
+  const unit = (side, name, src, el, extra = '') => {
+    const hp = h('i');
+    const u = h('div', { class: `wu ${side} elc-${el} ${extra}` },
+      h('div', { class: 'wu-name' }, name), h('div', { class: 'wu-hp' }, hp), h('span', { class: 'wu-spr' }, h('img', { src, alt: '' })));
+    u.hp = 100; u.hpEl = hp;
+    return u;
+  };
+  const heroes = st.party.map(k => st.heroes.find(x => x.key === k)).filter(x => x && HERO_SPRITE_KEYS.has(x.key));
+  const party = h('div', { class: 'w-party' }, heroes.map((hr, i) => unit('hero', hr.short, `/sprites/h/${hr.key}.png`, hr.el, `p${i}`)));
+  const mobs = Object.entries(G().mobs).filter(([k, m]) => m.region === region.id && ENEMY_SPRITE_KEYS.has(k));
+  const foes = h('div', { class: 'w-foes' });
+  const fx = h('div', { class: 'w-fx' });
+  w.replaceChildren(party, foes, fx);
+  clearInterval(worldLoop);
+  if (!heroes.length || !mobs.length || !st.stageMax) return;
+  let k = 0, turn = 0;
+  const spawn = () => {
+    const [key, m] = mobs[k++ % mobs.length];
+    const u = unit('foe', m.name, `/sprites/e/${key}.png`, m.el, 'enter');
+    foes.append(u); setTimeout(() => u.classList.remove('enter'), 50);
+  };
+  for (let i = 0; i < 3; i++) spawn();
+  const float = (text, u, cls = '') => {
+    const r = u.getBoundingClientRect(), wr = w.getBoundingClientRect();
+    const f = h('span', { class: `w-float ${cls}` }, text);
+    f.style.left = `${r.left - wr.left + r.width / 2}px`; f.style.top = `${r.top - wr.top}px`;
+    fx.append(f); setTimeout(() => f.remove(), 1100);
+  };
+  const hit = (u, dmg) => {
+    u.hp = Math.max(0, u.hp - dmg); u.hpEl.style.width = `${u.hp}%`;
+    u.classList.remove('hit'); void u.offsetWidth; u.classList.add('hit');
+    if (u.hp <= 0 && !u.classList.contains('dead')) {
+      u.classList.add('dead'); float('+ouro', u, 'gold');
+      if (Math.random() < 0.3) setTimeout(() => float('+XP', u, 'xp'), 250);
+      setTimeout(() => { u.remove(); spawn(); }, 700);
+    }
+  };
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return;
+  worldLoop = setInterval(() => {
+    if (document.hidden || !document.body.contains(w)) return;
+    const hs = [...party.children], alive = [...foes.children].filter(u => !u.classList.contains('dead'));
+    if (!alive.length) return;
+    const a = hs[turn++ % hs.length];
+    const skill = turn % 7 === 0;
+    a.classList.remove('atk', 'cast'); void a.offsetWidth; a.classList.add(skill ? 'cast' : 'atk');
+    setTimeout(() => {
+      if (skill) { alive.forEach(u => hit(u, 22 + Math.random() * 12)); float('Técnica!', a, 'skill'); }
+      else hit(alive[0], 14 + Math.random() * 18);
+    }, 220);
+  }, 650);
+}
+
+// HUD do mundo: jogador e lugar no alto, atalhos à direita, farm embaixo.
+function hud() {
+  const st = S.state, { n, region, map } = farmPlace(st);
+  const leader = st.heroes.find(x => x.key === st.party[0]);
+  const rt = st.routine;
+  const ready = rt.daily.filter(m => m.have >= m.goal && !m.claimed).length + rt.weekly.filter(m => m.have >= m.goal && !m.claimed).length
+    + (rt.dailyAll.ready && !rt.dailyAll.claimed ? 1 : 0);
+  const side = (icon, label, onclick, badge) => h('button', { class: 'hud-btn', onclick, title: label },
+    h('img', { src: `/sprites/i/${icon}.png`, alt: '' }), h('span', {}, label), badge ? h('b', { class: 'badge' }, badge) : null);
+  const festa = st.festas.active[0];
+  const tip = tutorialTip();
+  return h('div', { class: 'hud' },
+    h('div', { class: 'hud-top' },
+      h('button', { class: 'hud-player', onclick: () => go('base') },
+        leader ? token(leader.cls, leader.el, leader.rarity, 46, leader.key) : null,
+        h('div', { class: 'hud-who' },
+          h('b', { class: 'hud-name' }, st.user.name),
+          h('small', {}, `Estágio ${st.stageMax} · Poder ${fmtK(st.power)}`),
+          h('div', { class: 'hud-coins' }, h('span', {}, ico('ouro'), fmt(st.gold)), h('span', {}, ico('patacas'), fmt(st.patacas))))),
+      h('button', { class: 'hud-loc', onclick: () => go('campanha') },
+        h('b', {}, map.name), h('small', {}, `${region.name} · estágio ${n}`),
+        st.idle.rate.festa ? h('span', { class: 'hud-festa' }, `Festa: idle +${Math.round(st.idle.rate.festa * 100)}%`) : null),
+      tip ? h('div', { class: 'hud-tip' }, tip) : null),
+    h('div', { class: 'hud-side' },
+      rt.login.available ? side('side-presente', 'Presente', () => claimRoutineBtn('login'), '!') : null,
+      side('side-missoes', 'Missões', () => go('missoes'), ready || null),
+      festa ? side('side-festa', 'Festa', () => go('base')) : null,
+      side('side-desafios', 'Desafios', () => go('campanha', { campView: 'desafios' })),
+      side('side-guia', 'Guia', () => go('guia', { guideView: S.guideView || 'herois' })),
+      st.user.admin ? side('side-adm', 'ADM', () => go('admin')) : null),
+    idlePanel());
+}
+
+function idlePanel() {
+  const st = S.state;
+  if (!st.stageMax) return h('section', { class: 'card hud-idle' },
+    h('b', {}, 'Sua party está parada.'), h('p', {}, 'Vença o estágio 1 para ela começar a farmar sozinha, mesmo com o jogo fechado.'),
+    h('button', { class: 'btn red block', onclick: () => openStage(1) }, 'Lutar no estágio 1'));
+  const goldEl = h('b'), xpEl = h('b'), minEl = h('b'), timeEl = h('small', { class: 'muted' });
+  const idleBar = bar(0, 'idle');
+  const claimBtn = h('button', { class: 'btn red', onclick: () => act(async () => {
+    const r = await api('POST', '/api/claim');
+    setState(r.state);
+    let msg = `+${fmt(r.claimed.gold)} ouro, +${fmt(r.claimed.xp)} XP, +${fmt(r.claimed.minerio)} minério, +${fmt(r.claimed.fitas)} Fitas`;
+    const nst = r.claimed.stickers.reduce((a, s) => a + s.n, 0);
+    if (nst) msg += `, ${nst} figurinha${nst > 1 ? 's' : ''}`;
+    if (r.levelUps.length) msg += ` · ${r.levelUps.length} herói(s) subiram de nível!`;
+    toast(msg);
+    render();
+  }) }, 'Coletar');
+  function tick() {
+    const e = idleEstimate();
+    goldEl.textContent = fmt(e.gold); xpEl.textContent = fmt(e.xp); minEl.textContent = fmt(e.minerio);
+    const hrs = Math.floor(e.elapsed / 3600000), mins = Math.floor((e.elapsed % 3600000) / 60000);
+    timeEl.textContent = e.elapsed >= st.idle.capMs ? 'Limite de 12 h: colete!' : `${hrs} h ${mins} min de 12 h`;
+    idleBar.firstChild.style.width = `${(e.elapsed / st.idle.capMs) * 100}%`;
+    claimBtn.disabled = e.minutes < 1;
+  }
+  clearInterval(idleTick);
+  idleTick = setInterval(() => { if (document.body.contains(goldEl)) tick(); else clearInterval(idleTick); }, 1000);
+  const panel = h('section', { class: 'card hud-idle' },
+    h('div', { class: 'row spread' }, h('b', { class: 'hud-idle-title' }, 'Farmando'), timeEl),
+    h('div', { class: 'hud-gains' },
+      h('span', {}, ico('ouro'), goldEl), h('span', {}, h('small', {}, 'XP'), xpEl), h('span', {}, ico('minerio'), minEl)),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, idleBar), claimBtn));
+  tick();
+  return panel;
 }
 
 // ---------- Tutorial: uma dica por vez, liberada pelo progresso ----------
@@ -226,7 +376,7 @@ const TUTORIAL = [
   { when: st => true, tab: 'base', title: 'Bem-vindo a Brasilenda!',
     text: 'Você comanda uma party de até 4 heróis do folclore e da cultura brasileira. Comece pela aba Lutar e vença o estágio 1.', go: 'campanha', btn: 'Ir lutar' },
   { when: st => st.stageMax >= 1, tab: 'base', title: 'A party luta sozinha',
-    text: 'Depois de vencer um estágio, sua party fica farmando nele, mesmo com o jogo fechado (até 12 h). Volte à Base e toque em Coletar para pegar ouro, XP, minério e Fitas.', go: 'base' },
+    text: 'Depois de vencer um estágio, sua party fica farmando nele, mesmo com o jogo fechado (até 12 h). Volte ao Mundo e toque em Coletar para pegar ouro, XP, minério e Fitas.', go: 'mundo' },
   { when: st => st.stageMax >= 2, tab: 'invocar', title: 'Invoque heróis',
     text: 'Você começou com 1.500 patacas. O banner de novato é mais barato e garante um herói 5★ em até 30 invocações. Patacas vêm das primeiras vitórias, missões e presentes.', go: 'invocar', btn: 'Ir invocar' },
   { when: st => st.heroes.length >= 4, tab: 'herois', title: 'Monte a party e escolha o líder',
@@ -234,7 +384,7 @@ const TUTORIAL = [
   { when: st => st.stageMax >= 5, tab: 'campanha', title: 'Masmorras e patuás',
     text: 'Em Lutar → Masmorras caem os patuás: 6 por herói, em conjuntos que dão bônus. Cada luta gasta Fôlego, que volta sozinho. No detalhe de cada herói há a build recomendada.', go: 'campanha', btn: 'Ver masmorras', extra: { campView: 'masmorras' } },
   { when: st => st.stageMax >= 8, tab: 'base', title: 'Missões do dia',
-    text: 'Todo dia há missões, metas da semana e um presente de login. É a maior fonte de patacas de graça. O botão Missões fica aqui na Base.', go: 'missoes', btn: 'Ver missões' },
+    text: 'Todo dia há missões, metas da semana e um presente de login. É a maior fonte de patacas de graça. O botão Missões fica à direita, no Mundo.', go: 'missoes', btn: 'Ver missões' },
   { when: st => st.stageMax >= 10, tab: 'mochila', title: 'Ferreiro, álbum e evolução',
     text: 'Na Mochila: o Ferreiro refina equipamentos até +20 e o Álbum guarda figurinhas (cada uma dá vida para todos). No detalhe do herói, a Evolução leva qualquer herói até 6★ (e, depois do estágio 70, à Ascensão 7★). Dúvidas? O Guia do jogo explica tudo.', go: 'mochila', btn: 'Ver mochila' },
 ];
@@ -242,7 +392,7 @@ function tutorialTip() {
   const st = S.state;
   const i = st.tutorial;
   const t = TUTORIAL[i];
-  if (!t || !t.when(st) || (S.tab !== t.tab && S.tab !== 'base')) return null;
+  if (!t || !t.when(st) || (S.tab !== t.tab && S.tab !== 'mundo' && S.tab !== 'base')) return null;
   const done = () => act(async () => { await api('POST', '/api/tutorial', { step: i + 1 }); st.tutorial = i + 1; render(); });
   return h('section', { class: 'card tip' },
     h('div', { class: 'row spread' }, h('b', {}, `Dica ${i + 1}/${TUTORIAL.length} · ${t.title}`), h('button', { class: 'switch-link inline', onclick: () => act(async () => { await api('POST', '/api/tutorial', { step: TUTORIAL.length }); st.tutorial = TUTORIAL.length; render(); }) }, 'Pular dicas')),
@@ -288,7 +438,7 @@ function viewMissoes(main) {
       m.goal ? h('div', { class: 'row' }, h('div', { class: 'grow' }, bar((m.have / m.goal) * 100, 'xp')), h('small', {}, `${m.have}/${m.goal}`)) : null),
     m.claimed ? h('span', { class: 'tag' }, 'Recebido')
       : h('button', { class: 'btn small', disabled: !(m.ready ?? m.have >= m.goal), onclick: () => claimRoutineBtn(kind, m.id) }, 'Receber'));
-  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'),
+  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('mundo') }, '← Voltar ao mundo'),
     h('h2', { class: 'title' }, 'Missões'),
     h('section', { class: 'card' }, h('div', { class: 'row spread' }, h('h3', {}, 'Do dia'), h('small', { class: 'muted' }, `renova em ${timeLeft(rt.resets.day)}`)),
       ...rt.daily.map(m => row(m, 'daily')), row({ ...rt.dailyAll, id: undefined }, 'dailyAll')),
@@ -1179,13 +1329,13 @@ function viewAdminLoader(main) {
   if (!mfaUI.status) {
     main.append(h('p', { class: 'muted' }, 'Carregando…'));
     api('GET', '/api/admin/mfa').then(r => { mfaUI.status = r; if (S.tab === 'admin') render(); })
-      .catch(e => { toast(e.message); go('base'); });
+      .catch(e => { toast(e.message); go('mundo'); });
     return;
   }
   if (mfaUI.status.verified) {
     main.append(h('p', { class: 'muted' }, 'Carregando painel…'));
     import('/api/admin/ui.js').then(m => { adminView = m.viewAdmin; if (S.tab === 'admin') render(); })
-      .catch(() => { toast('Painel indisponível.'); mfaUI.status = null; go('base'); });
+      .catch(() => { toast('Painel indisponível.'); mfaUI.status = null; go('mundo'); });
     return;
   }
   const code = h('input', { name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '000000', required: true });
@@ -1197,7 +1347,7 @@ function viewAdminLoader(main) {
     });
   } }, h('label', { class: 'field' }, h('span', {}, 'Código de 6 dígitos do app'), code),
     h('button', { class: 'btn red block', type: 'submit' }, 'Confirmar'));
-  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('base') }, '← Base'), h('h2', { class: 'title' }, 'Verificação em 2 etapas'));
+  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('mundo') }, '← Voltar ao mundo'), h('h2', { class: 'title' }, 'Verificação em 2 etapas'));
   if (!mfaUI.status.configured) {
     if (!mfaUI.setup) {
       main.append(h('section', { class: 'card' },

@@ -35,7 +35,7 @@ test('toda região tem cenário de luta, e os ícones da interface existem, só 
   for (const r of REGIONS) {
     assert.ok(SCENES[r.id], `sem cenário: ${r.id}`);
     assert.ok(existsSync(`public/sprites/bg/${r.id}.png`), `sem PNG do cenário: ${r.id}`);
-    assert.ok(css.includes(`.battle.sc-${r.id} {`), `sem CSS do cenário: ${r.id}`);
+    assert.ok(css.includes(`.sc-${r.id} {`), `sem CSS do cenário: ${r.id}`);
     for (const c of buildGround(r.id).colors()) assert.ok(PALETTE[c], `${r.id}: cor fora da paleta ${c}`);
     if (SCENES[r.id].band) {
       assert.ok(existsSync(`public/sprites/bg/faixa-${SCENES[r.id].band}.png`));
