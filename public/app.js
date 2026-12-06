@@ -223,6 +223,11 @@ function renderLogin(mode = 'login') {
 const PANEL_TITLES = { base: 'Acampamento', campanha: 'Lutar', herois: 'Heróis', mochila: 'Mochila', invocar: 'Invocar', admin: 'Painel ADM', guia: 'Guia do jogo', missoes: 'Missões' };
 const NAV = [['mundo', 'Mundo'], ['campanha', 'Lutar'], ['herois', 'Heróis'], ['mochila', 'Mochila'], ['invocar', 'Invocar']];
 
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !S.state || S.tab === 'mundo' || document.querySelector('.battle, .modal')) return;
+  go('mundo');
+});
+
 function render() {
   const st = S.state;
   ensureWorld();
@@ -305,7 +310,7 @@ function ensureWorld() {
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (reduce) return;
   worldLoop = setInterval(() => {
-    if (document.hidden || !document.body.contains(w)) return;
+    if (document.hidden || !document.body.contains(w) || !document.body.classList.contains('in-world')) return;
     const hs = [...party.children], alive = [...foes.children].filter(u => !u.classList.contains('dead'));
     if (!alive.length) return;
     const a = hs[turn++ % hs.length];
@@ -474,8 +479,7 @@ function viewMissoes(main) {
       m.goal ? h('div', { class: 'row' }, h('div', { class: 'grow' }, bar((m.have / m.goal) * 100, 'xp')), h('small', {}, `${m.have}/${m.goal}`)) : null),
     m.claimed ? h('span', { class: 'tag' }, 'Recebido')
       : h('button', { class: 'btn small', disabled: !(m.ready ?? m.have >= m.goal), onclick: () => claimRoutineBtn(kind, m.id) }, 'Receber'));
-  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('mundo') }, '← Voltar ao mundo'),
-    h('h2', { class: 'title' }, 'Missões'),
+  main.append(    h('h2', { class: 'title' }, 'Missões'),
     h('section', { class: 'card' }, h('div', { class: 'row spread' }, h('h3', {}, 'Do dia'), h('small', { class: 'muted' }, `renova em ${timeLeft(rt.resets.day)}`)),
       ...rt.daily.map(m => row(m, 'daily')), row({ ...rt.dailyAll, id: undefined }, 'dailyAll')),
     h('section', { class: 'card' }, h('div', { class: 'row spread' }, h('h3', {}, 'Da semana'), h('small', { class: 'muted' }, `renova em ${timeLeft(rt.resets.week)}`)),
@@ -1387,7 +1391,7 @@ function viewAdminLoader(main) {
     });
   } }, h('label', { class: 'field' }, h('span', {}, 'Código de 6 dígitos do app'), code),
     h('button', { class: 'btn red block', type: 'submit' }, 'Confirmar'));
-  main.append(h('button', { class: 'btn ghost small back', onclick: () => go('mundo') }, '← Voltar ao mundo'), h('h2', { class: 'title' }, 'Verificação em 2 etapas'));
+  main.append(h('h2', { class: 'title' }, 'Verificação em 2 etapas'));
   if (!mfaUI.status.configured) {
     if (!mfaUI.setup) {
       main.append(h('section', { class: 'card' },
