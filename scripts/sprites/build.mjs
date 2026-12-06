@@ -6,23 +6,31 @@ import { buildHero, buildEnemy } from './build-lib.mjs';
 import { ENEMY_SPRITES } from './enemies.mjs';
 import { SCENES, buildGround, buildBand } from './scenes.mjs';
 import { ICON_GRIDS, buildIcon } from './icons.mjs';
+import { scale2x, hdDetail } from './engine.mjs';
 import { MAP_DEFS, MAP_W, MAP_H, buildMap, mapNodes } from './maps.mjs';
 import { buildBrasil, BR_SIZE } from './brasil.mjs';
 
 const all = [];
 mkdirSync('public/sprites/h', { recursive: true });
+mkdirSync('public/sprites/h2', { recursive: true });
+// Versão HD (64×64): Scale2x + borda de luz e sombra. Usada no Mundo, na luta e na Base.
+const OUTLINE_INKS = new Set(['ink5', 'ink6']);
+const hd = f => hdDetail(scale2x(f), OUTLINE_INKS);
 for (const [key, def] of Object.entries(HERO_SPRITES)) {
   const frames = buildHero(def);
   const n = frames[0].colors().size;
   if (n > 20) console.warn(`${key}: ${n} cores`);
   writeFileSync(`public/sprites/h/${key}.png`, sheetPNG(frames));
+  writeFileSync(`public/sprites/h2/${key}.png`, sheetPNG(frames.map(hd)));
   all.push(frames[0]);
 }
 const foes = [];
 mkdirSync('public/sprites/e', { recursive: true });
+mkdirSync('public/sprites/e2', { recursive: true });
 for (const [key, def] of Object.entries(ENEMY_SPRITES)) {
   const frames = buildEnemy(def);
   writeFileSync(`public/sprites/e/${key}.png`, sheetPNG(frames));
+  writeFileSync(`public/sprites/e2/${key}.png`, sheetPNG(frames.map(hd)));
   foes.push(frames[0]);
 }
 mkdirSync('public/sprites/bg', { recursive: true });

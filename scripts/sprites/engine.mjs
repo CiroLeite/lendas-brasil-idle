@@ -82,3 +82,45 @@ export function previewPNG(frames, scale = 4, cols = 8, bg = '#e8dcc0') {
   });
   return encodePNG(W, H, rgba);
 }
+
+// Scale2x (EPX): dobra o tamanho arredondando as diagonais, sem inventar cor nova.
+// Os sprites ficam com o dobro de pixels e cara de mais detalhados (versão "HD" em sprites/h2 e e2).
+export function scale2x(src) {
+  const out = new Canvas(src.w * 2, src.h * 2);
+  const at = (x, y) => (x < 0 || y < 0 || x >= src.w || y >= src.h ? null : src.get(x, y));
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+    const P = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+    let e0 = P, e1 = P, e2 = P, e3 = P;
+    if (C === A && C !== D && A !== B) e0 = A;
+    if (A === B && A !== C && B !== D) e1 = B;
+    if (D === C && D !== B && C !== A) e2 = C;
+    if (B === D && B !== A && D !== C) e3 = D;
+    if (e0) out.set(x * 2, y * 2, e0);
+    if (e1) out.set(x * 2 + 1, y * 2, e1);
+    if (e2) out.set(x * 2, y * 2 + 1, e2);
+    if (e3) out.set(x * 2 + 1, y * 2 + 1, e3);
+  }
+  return out;
+}
+
+// Passada de detalhe da versão HD: borda de luz (cima/esquerda) e de sombra (baixo/direita) em cada área de cor,
+// usando os tons vizinhos da própria paleta. Dá volume sem mudar o desenho.
+const LIGHTER = { ink2: 'ink1', ink3: 'ink2', ink4: 'ink3', pele1s: 'pele1', pele2s: 'pele2', pele3s: 'pele3', pele2: 'pele1', pele3: 'pele2',
+  fogo1: 'fogo0', fogo2: 'fogo1', agua1: 'agua0', agua2: 'agua1', mata1: 'mata0', mata2: 'mata1', sol1: 'sol0', sol2: 'sol1',
+  lua1: 'lua0', lua2: 'lua1', mar: 'agua2', turq: 'agua1' };
+const DARKER = { ink0: 'ink1', ink1: 'ink2', ink2: 'ink3', ink3: 'ink4', pele1: 'pele1s', pele2: 'pele2s', pele3: 'pele3s',
+  fogo0: 'fogo1', fogo1: 'fogo2', agua0: 'agua1', agua1: 'agua2', mata0: 'mata1', mata1: 'mata2', sol0: 'sol1', sol1: 'sol2',
+  lua0: 'lua1', lua1: 'lua2', rosa: 'fogo1' };
+export function hdDetail(src, outlineSet) {
+  const out = src.clone();
+  const isEdge = v => !v || outlineSet.has(v);
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+    const v = src.get(x, y);
+    if (!v || outlineSet.has(v)) continue;
+    const up = y > 0 ? src.get(x, y - 1) : null, left = x > 0 ? src.get(x - 1, y) : null;
+    const down = y < src.h - 1 ? src.get(x, y + 1) : null, right = x < src.w - 1 ? src.get(x + 1, y) : null;
+    if ((isEdge(up) || isEdge(left)) && LIGHTER[v]) out.set(x, y, LIGHTER[v]);
+    else if ((isEdge(down) || isEdge(right)) && DARKER[v]) out.set(x, y, DARKER[v]);
+  }
+  return out;
+}

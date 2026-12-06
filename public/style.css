@@ -619,7 +619,8 @@ body.in-world { overflow: hidden; }
 .hud-tip .card { font-size: 13.5px; }
 .hud-tip .card p { margin: 4px 0 6px; }
 .hud-tip .card { margin: 0; }
-.hud-idle { position: absolute; left: 8px; right: 8px; bottom: calc(78px + env(safe-area-inset-bottom)); margin: 0; max-width: 420px; }
+.hud-bottom { position: absolute; left: 8px; right: 8px; bottom: calc(78px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; align-items: stretch; max-width: 440px; }
+.hud-idle { margin: 0; }
 .hud-idle-title { font-family: var(--serif); color: var(--gold); font-size: 16px; }
 .hud-gains { display: flex; gap: 14px; margin: 4px 0 6px; font-size: 14px; }
 .hud-gains span { display: inline-flex; align-items: center; gap: 3px; }
@@ -646,7 +647,10 @@ main.panel { position: relative; padding: 12px 12px 96px; }
   nav.tabs button.on .tab-ico { filter: drop-shadow(0 0 8px rgba(242,196,106,.7)); }
   .hud-top { right: 520px; }
   .hud-side { top: 96px; }
-  .hud-idle { bottom: 14px; }
+  .hud-bottom { bottom: 14px; flex-direction: row; align-items: flex-end; max-width: none; right: auto; }
+  .hud-bottom .hud-idle { width: 380px; }
+  .hud-bottom .hud-log { width: 440px; }
+  .hud-log .log-lines { max-height: 150px; }
   body:not(.in-world) .topbar { padding-right: 420px; }
 }
 
@@ -656,3 +660,48 @@ main.panel { position: relative; padding: 12px 12px 96px; }
   .hud-loc { flex-direction: row; align-items: baseline; gap: 6px; border-width: 9px; border-image-width: 9px; }
   .hud-loc b { font-size: 13px; }
 }
+
+/* Mensagens do jogo (canto do Mundo) */
+.hud-log { margin: 0; font-size: 12.5px; }
+.hud-log .log-head { display: flex; justify-content: space-between; align-items: baseline; width: 100%; background: none; border: 0; color: var(--gold); padding: 0 0 3px; font-family: var(--serif); font-size: 14px; }
+.hud-log .log-lines { max-height: 46px; overflow-y: auto; line-height: 1.35; scrollbar-width: thin; }
+.hud-log.open .log-lines { max-height: 190px; }
+.log-line small { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.log-line.win { color: #bfe8a6; } .log-line.loss { color: #ffb4a0; } .log-line.festa { color: var(--gold); } .log-line.sys { color: #c9d6ff; }
+
+/* Sprites HD (64×64): no celular em tamanho natural, no computador em dobro */
+.wu .wu-spr { width: 64px; height: 64px; }
+@media (min-width: 900px) { .wu .wu-spr { width: 128px; height: 128px; } .w-party { grid-template-columns: repeat(2, 132px); } .w-foes { grid-template-columns: 136px; } }
+
+/* Luta no mesmo jeito do Mundo: party à esquerda, inimigos à direita, nome e barras em cima de cada um */
+.battle::before { background: radial-gradient(ellipse 75% 60% at 50% 55%, rgba(10,8,14,.15) 40%, rgba(10,8,14,.6) 100%); }
+.battle .arena { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; align-items: center; max-width: 960px; padding: 14px 8px; }
+.battle .arena .caption { grid-column: 1 / -1; grid-row: 1; }
+.battle .arena .side:first-child { grid-column: 2; grid-row: 2; }
+.battle .arena .side:last-child { grid-column: 1; grid-row: 2; }
+.battle .side { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; align-content: center; gap: 10px 4px; }
+.battle .side:last-child .bu:nth-child(even), .battle .side:first-child .bu:nth-child(even) { margin-top: 22px; }
+.bu { width: 82px; display: flex; flex-direction: column; align-items: center; }
+.bu .nm { height: auto; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; margin: 0; }
+.bu .bar { width: 52px; height: 6px; border: 1px solid #000; background: #0b0910; margin-top: 2px; border-radius: 0; }
+.bu.ally .bar:not(.g) > span { background: linear-gradient(#7ee07a, #3c9a3a); }
+.bu.enemy .bar:not(.g) > span { background: linear-gradient(#ff8a6e, #c8361f); }
+.bu .bar.g { height: 4px; width: 52px; }
+.bu .bspr { width: 64px; height: 64px; overflow: hidden; margin-top: 2px; filter: drop-shadow(0 3px 0 rgba(0,0,0,.45)); }
+.bu .bspr img { width: 200%; height: 100%; image-rendering: pixelated; animation: frames2 1s steps(2) infinite; }
+.bu.boss { width: 110px; } .bu.boss .bspr { width: 96px; height: 96px; } .bu.boss .bar { width: 80px; }
+.bu.act, .bu.enemy.act { transform: scale(1.06); }
+.bu.ally.lunge { transform: translateX(28px) translateY(-6px) scale(1.06); }
+.bu.enemy.lunge { transform: translateX(-28px) translateY(-6px) scale(1.06); }
+.bu.cast .bspr { filter: drop-shadow(0 0 10px var(--elc)) drop-shadow(0 0 4px var(--elc)); }
+.bu.ginga .bspr { animation: ginga .9s ease-out; filter: drop-shadow(0 0 16px var(--elc)) drop-shadow(0 0 6px var(--elc)); }
+.bu.hit .bspr { animation: w-hit .3s; }
+.battle .caption { font-size: 17px; }
+@media (min-width: 900px) {
+  .bu { width: 140px; } .bu .bspr { width: 128px; height: 128px; } .bu .bar { width: 80px; } .bu .nm { font-size: 12.5px; max-width: 140px; }
+  .bu.boss { width: 180px; } .bu.boss .bspr { width: 176px; height: 176px; }
+  .battle .side { gap: 18px 14px; }
+}
+
+.w-party, .w-foes { top: 47%; }
+@media (min-width: 900px) { .w-party, .w-foes { top: 44%; } .w-foes { grid-template-columns: repeat(2, 136px); } .w-foes .wu:nth-child(2) { margin-left: 0; margin-top: 40px; } }

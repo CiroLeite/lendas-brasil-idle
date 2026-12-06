@@ -5,6 +5,21 @@ import { qrSvg } from './qr.js';
 import { HERO_SPRITE_KEYS, ENEMY_SPRITE_KEYS, MAP_SIZE, MAP_NODES, BR_SIZE, BR_CENTERS } from './sprites/index.js';
 const espr = k => (k && ENEMY_SPRITE_KEYS.has(k) ? k : null);
 
+// Mensagens do jogo (canto do Mundo): o que aconteceu, guardado só neste navegador.
+const LOG_KEY = 'brasilenda-log', LOG_MAX = 40;
+function loadLog() { try { const v = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(v) ? v.slice(-LOG_MAX) : []; } catch { return []; } }
+function logEvent(text, kind = 'info') {
+  if (!text) return;
+  S.log = [...(S.log || loadLog()), { t: Date.now(), text: String(text).slice(0, 220), kind }].slice(-LOG_MAX);
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(S.log)); } catch { /* só nesta sessão */ }
+  const box = document.querySelector('.hud-log .log-lines');
+  if (box) { box.replaceChildren(...logLines()); box.scrollTop = box.scrollHeight; }
+}
+function logLines() {
+  const hhmm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return (S.log || []).map(e => h('div', { class: `log-line ${e.kind}` }, h('small', {}, hhmm(e.t)), ' ', e.text));
+}
+
 const S = {
   catalog: null, state: null, fetchedAt: 0, tab: 'mundo', busy: false,
   campView: 'campanha', selStage: null, stageInfo: null,
@@ -96,6 +111,7 @@ function teamPower() {
 
 let toastTimer;
 function toast(msg) {
+  logEvent(msg);
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
@@ -257,7 +273,7 @@ function ensureWorld() {
     return u;
   };
   const heroes = st.party.map(k => st.heroes.find(x => x.key === k)).filter(x => x && HERO_SPRITE_KEYS.has(x.key));
-  const party = h('div', { class: 'w-party' }, heroes.map((hr, i) => unit('hero', hr.short, `/sprites/h/${hr.key}.png`, hr.el, `p${i}`)));
+  const party = h('div', { class: 'w-party' }, heroes.map((hr, i) => unit('hero', hr.short, `/sprites/h2/${hr.key}.png`, hr.el, `p${i}`)));
   const mobs = Object.entries(G().mobs).filter(([k, m]) => m.region === region.id && ENEMY_SPRITE_KEYS.has(k));
   const foes = h('div', { class: 'w-foes' });
   const fx = h('div', { class: 'w-fx' });
@@ -267,7 +283,7 @@ function ensureWorld() {
   let k = 0, turn = 0;
   const spawn = () => {
     const [key, m] = mobs[k++ % mobs.length];
-    const u = unit('foe', m.name, `/sprites/e/${key}.png`, m.el, 'enter');
+    const u = unit('foe', m.name, `/sprites/e2/${key}.png`, m.el, 'enter');
     foes.append(u); setTimeout(() => u.classList.remove('enter'), 50);
   };
   for (let i = 0; i < 3; i++) spawn();
@@ -332,7 +348,27 @@ function hud() {
       side('side-desafios', 'Desafios', () => go('campanha', { campView: 'desafios' })),
       side('side-guia', 'Guia', () => go('guia', { guideView: S.guideView || 'herois' })),
       st.user.admin ? side('side-adm', 'ADM', () => go('admin')) : null),
-    idlePanel());
+    h('div', { class: 'hud-bottom' }, logPanel(), idlePanel()));
+}
+
+function logPanel() {
+  const st = S.state;
+  S.log = S.log || loadLog();
+  if (!S.logSeeded) {
+    S.logSeeded = true;
+    if (!S.log.length) logEvent(`Bem-vindo a Brasilenda, ${st.user.name}! Sua party está pronta.`, 'sys');
+    for (const f of st.festas.active) {
+      const msg = `Festa agora: ${f.name}. Heróis em destaque na Invocação: ${f.featured.map(heroName).join(', ')}.`;
+      if (!S.log.some(e => e.text === msg && Date.now() - e.t < 12 * 3600000)) logEvent(msg, 'festa');
+    }
+  }
+  const lines = h('div', { class: 'log-lines' }, logLines());
+  const box = h('section', { class: `card hud-log ${S.logOpen ? 'open' : ''}` },
+    h('button', { class: 'log-head', onclick: () => { S.logOpen = !S.logOpen; box.classList.toggle('open', S.logOpen); lines.scrollTop = lines.scrollHeight; } },
+      h('b', {}, 'Mensagens'), h('small', { class: 'muted' }, S.logOpen ? 'recolher ▾' : 'abrir ▴')),
+    lines);
+  setTimeout(() => { lines.scrollTop = lines.scrollHeight; }, 0);
+  return box;
 }
 
 function idlePanel() {
@@ -646,8 +682,8 @@ function farmScene() {
   const foe = mobs.length ? mobs[n % mobs.length] : null;
   const sprite = (src, cls) => h('span', { class: `fs-sprite ${cls}` }, h('img', { src, alt: '' }));
   return h('div', { class: 'farm-scene' }, bg,
-    h('div', { class: 'fs-party' }, heroes.map((k, i) => sprite(`/sprites/h/${k}.png`, `hero h${i}`))),
-    foe ? sprite(`/sprites/e/${foe}.png`, 'foe') : null,
+    h('div', { class: 'fs-party' }, heroes.map((k, i) => sprite(`/sprites/h2/${k}.png`, `hero h${i}`))),
+    foe ? sprite(`/sprites/e2/${foe}.png`, 'foe') : null,
     h('span', { class: 'fs-float' }, '+ouro'));
 }
 
@@ -833,9 +869,12 @@ function playBattle(r, title, summary, scene) {
     let skip = false;
     const mk = u => {
       const hp = bar(100), g = bar(0, 'g');
-      const el = h('div', { class: `bu ${u.side} elc-${u.el}` },
-        h('span', { class: 'token', html: u.side === 'ally' ? heroSvg(u.cls, u.el, S.catalog.heroes[u.key]?.rarity || 3, 58, HERO_SPRITE_KEYS.has(u.key) ? u.key : null) : enemySvg(u.el, u.boss, u.boss ? 76 : 58, espr(u.key)) }),
-        h('div', { class: 'nm' }, u.name), hp, u.side === 'ally' ? g : null);
+      // no mesmo estilo do Mundo: nome e barras em cima, sprite HD embaixo (cai no retrato se não houver sprite)
+      const src = u.side === 'ally' ? (HERO_SPRITE_KEYS.has(u.key) ? `/sprites/h2/${u.key}.png` : null) : (espr(u.key) ? `/sprites/e2/${u.key}.png` : null);
+      const look = src ? h('span', { class: 'bspr' }, h('img', { src, alt: '' }))
+        : h('span', { class: 'token', html: u.side === 'ally' ? heroSvg(u.cls, u.el, S.catalog.heroes[u.key]?.rarity || 3, 58, null) : enemySvg(u.el, u.boss, u.boss ? 76 : 58, null) });
+      const el = h('div', { class: `bu ${u.side} elc-${u.el} ${u.boss ? 'boss' : ''}` },
+        h('div', { class: 'nm' }, u.name), hp, u.side === 'ally' ? g : null, look);
       nodes[u.id] = { el, hp, g, max: u.maxHp };
       return el;
     };
@@ -891,6 +930,7 @@ function playBattle(r, title, summary, scene) {
       const stickerDrops = drops.filter(d => d.type === 'sticker');
       const other = describeDrops(drops.filter(d => d.type !== 'item' && d.type !== 'sticker'));
       const anyWin = r.win || (r.results && r.results.some(Boolean));
+      logEvent(`${title}: ${r.damage != null ? `${fmt(r.damage)} de dano` : r.win ? 'vitória' : 'derrota'}${summary ? ` · ${summary}` : ''}${itemDrops.length ? ` · ${itemDrops.length} item(ns)` : ''}${stickerDrops.length ? ` · ${stickerDrops.length} figurinha(s)` : ''}`, anyWin || r.damage != null ? 'win' : 'loss');
       root.append(h('div', { class: 'result' }, h('div', { class: 'card' },
         h('h2', {}, r.damage != null ? 'Fim da luta' : r.win ? 'Vitória!' : 'Derrota'),
         summary ? h('p', {}, summary) : null,
